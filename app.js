@@ -87,7 +87,7 @@ function fnErrText(e){return FNERR[e&&e.code]||errText(e);}
 var S={phase:'boot',role:null,user:null,needSetup:false,tab:'home',bookSite:{},repAll:false,sub:{book:'daily',acc:'sites',own:'sum'},brk:null,siteExtra:{},veku:'v1',fy:'',
   settings:normSettings(null),drivers:[],entries:[],repairs:[],pending:[],dbal:{},dpaid:{},dpays:[],spaid:{},sbal:[],sites:[],ssum:{},sitePays:[],ownerTx:[],cash:null,season:null,seasonFrom:'',seasonTo:'',
   openDriver:null,openShop:null,openSite:null,stmt:{},shopStmt:{},siteStmt:{},
-  acct:null,pub:{vekus:normVekus(),shops:[],sites:[]},mine:[],openMine:false,apDep:{},
+  acct:null,pub:{vekus:normVekus(),shops:[],sites:[]},mine:[],openMine:false,mySite:null,apDep:{},
   loadErr:'',ownersDraft:null,ownersDirty:false,shown:''};
 function resetData(){
   S.settings=normSettings(null);S.drivers=[];S.entries=[];S.repairs=[];S.pending=[];S.dbal={};S.dpaid={};S.spaid={};S.sbal=[];S.stmt={};S.shopStmt={};
@@ -1025,11 +1025,42 @@ function driverTopHTML(){
   var g=S.dwork?(S.dwork[d.id]||[]):null;
   return '<section class="panel"><div class="panel-head"><p class="dname">'+esc(d.name||'')+'</p><p class="eyebrow">আপনার টাকার হিসাব · আজ পর্যন্ত সব মিলিয়ে</p></div>'+
     payReceipt({hours:workHours(g,a.hours),groups:g,d:d,earned:earned,paid:paid,you:true})+
+    mySitesHTML(a)+
     '<button type="button" class="linkbtn" data-act="my-stmt">'+(open?'লেনদেন লুকান':'সব লেনদেন দেখুন')+'</button>'+
     (open?stmtTable(driverStmtRows(a.statement||[]),['মজুরি (৳)','নিয়েছেন (৳)'],null):'')+
     '<div class="field"><span>সংখ্যা কীভাবে দেখাবে</span>'+digitsHTML()+'</div>'+
     (d.active===false?'<p class="note">মালিক আপনাকে ড্রাইভারের তালিকা থেকে সরিয়েছেন, তাই নতুন হিসাব পাঠানো যাবে না।</p>':'')+
   '</section>';
+}
+/* the driver's own account, site by site: hours, wage, money taken, what is left */
+function mySites(a){
+  if(Array.isArray(a.by_site))return a.by_site.map(function(x){return {id:x.site_id||'',name:x.site||'',hours:+x.hours||0,earned:+x.earned||0,paid:+x.paid||0};});
+  var m={},o=[];
+  (a.statement||[]).forEach(function(r){var k=r.site_id||'';if(!m[k]){m[k]={id:k,name:'',hours:0,earned:0,paid:0};o.push(k);}var x=m[k];if(!x.name&&r.site)x.name=r.site;
+    if(r.kind==='earn'){x.hours+=+r.hours||0;x.earned+=+r.amount||0;}else x.paid+=+r.amount||0;});
+  return o.map(function(k){return m[k];});
+}
+function mySitesHTML(a){
+  var L=mySites(a).filter(function(x){return x.hours||x.earned||x.paid;});if(!L.length)return '';
+  var sel=S.mySite,cur=null;
+  var rows=L.map(function(x){
+    var on=sel!==null&&x.id===sel;if(on)cur=x;
+    return '<tr class="click" tabindex="0" data-mysite="'+esc(x.id)+'" aria-selected="'+on+'"><td><span class="nm">'+esc(x.id?(x.name||'সাইট'):'সাইট বাছা নেই')+'</span><small class="wsub">'+q1(x.hours)+' ঘণ্টা</small></td>'+
+      '<td class="n">'+(x.earned?tk(x.earned):'—')+'</td><td class="n">'+(x.paid?tk(x.paid):'—')+'</td><td class="n">'+leftCell(x.earned-x.paid)+'</td></tr>';
+  }).join('');
+  var te=sum(L,function(x){return x.earned;}),tp=sum(L,function(x){return x.paid;}),th=sum(L,function(x){return x.hours;});
+  var h='<div class="wbox"><h4>কোন সাইটে কত</h4><p class="hint">সাইটের নামে চাপ দিলে সেই সাইটের সব দিন আর টাকা নেওয়া দেখাবে।</p>'+
+    '<table class="wtable mysites"><thead><tr><th>সাইট</th><th class="n">মজুরি</th><th class="n">নিয়েছেন</th><th class="n">বাকি</th></tr></thead><tbody>'+rows+'</tbody>'+
+    (L.length>1?'<tfoot><tr><td>মোট<small class="wsub">'+q1(th)+' ঘণ্টা</small></td><td class="n">'+tk(te)+'</td><td class="n">'+tk(tp)+'</td><td class="n">'+leftCell(te-tp)+'</td></tr></tfoot>':'')+'</table></div>';
+  if(cur){
+    var st=(a.statement||[]).filter(function(r){return (r.site_id||'')===cur.id;});
+    var bal=cur.earned-cur.paid;
+    h+='<div class="mysite-box"><h4>'+esc(cur.id?(cur.name||'সাইট'):'সাইট বাছা নেই')+'</h4>'+
+      payReceipt({hours:cur.hours,groups:null,d:null,earned:cur.earned,paid:cur.paid,you:true,sm:true})+
+      stmtTable(driverStmtRows(st),['মজুরি (৳)','নিয়েছেন (৳)'],null)+
+      '<button type="button" class="linkbtn" data-mysite="'+esc(cur.id)+'">বন্ধ করুন</button></div>';
+  }
+  return h;
 }
 function driverListHTML(){
   var a=S.acct;if(!a)return '';
@@ -1656,6 +1687,7 @@ document.addEventListener('click',function(e){
     else if(act==='my-stmt'){S.openMine=!S.openMine;render();}
     return;
   }
+  if((x=t.closest('[data-mysite]'))){var ms=x.dataset.mysite;S.mySite=S.mySite===ms?null:ms;render();return;}
   if((x=t.closest('[data-sitepay]'))){openMini('site-pay',{site:siteBy(x.dataset.sitepay)});return;}
   if((x=t.closest('[data-sitesettle]'))){openMini('site-settle',{site:siteBy(x.dataset.sitesettle)});return;}
   if((x=t.closest('tr[data-spx]'))){var spr=S.sitePays.filter(function(y){return y.id===x.dataset.spx;})[0];if(spr)openMini('site-pay',{site:siteBy(spr.site_id),rec:spr});return;}
@@ -1706,7 +1738,7 @@ document.addEventListener('keydown',function(e){
   else if(t.matches('tr[data-spay]')){e.preventDefault();spayOpen(t);}
   else if(t.matches('tr[data-sitego]')){e.preventDefault();siteGo(t.dataset.sitego);}
   else if(t.matches('tr[data-sentry]')){e.preventDefault();sentryOpen(t);}
-  else if(t.matches('tr[data-spx],tr[data-otxe],tr[data-sx]')){e.preventDefault();t.click();}
+  else if(t.matches('tr[data-spx],tr[data-otxe],tr[data-sx],tr[data-mysite]')){e.preventDefault();t.click();}
 });
 $('#main').addEventListener('input',function(e){if(e.target&&e.target.dataset&&e.target.dataset.apdep)S.apDep[e.target.dataset.apdep]=e.target.value;});
 $('#main').addEventListener('change',function(e){var d=e.target&&e.target.dataset&&e.target.dataset.sea;if(d==='from')S.seasonFrom=e.target.value;else if(d==='to')S.seasonTo=e.target.value;});

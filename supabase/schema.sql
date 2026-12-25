@@ -683,3 +683,33 @@ end $$;
 
 -- a site's money reaches the account only as জমা; drivers are always paid out of that money in hand
 update public.driver_payments set paid_site_id = null where paid_site_id is not null;
+-- ===== driver's own page: hours, wage, money taken and balance for every site separately (added later) =====
+create or replace function public.my_account() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare d public.drivers;
+begin
+  select * into d from public.drivers where user_id = (select auth.uid()) limit 1;
+  if not found then return null; end if;
+  return jsonb_build_object(
+    'driver', to_jsonb(d) - 'user_id',
+    'earned', coalesce((select sum(e.driver_wage) from public.entries e where e.driver_id = d.id), 0),
+    'paid', coalesce((select sum(p.amount) from public.driver_payments p where p.driver_id = d.id), 0),
+    'hours', coalesce((select sum(e.hours) from public.entries e where e.driver_id = d.id), 0),
+    'by_site', coalesce((
+      select jsonb_agg(jsonb_build_object('site_id', x.site_id, 'site', coalesce(x.name, ''), 'hours', x.hours, 'earned', x.earned, 'paid', x.paid)
+                       order by x.last_date desc nulls last)
+      from (
+        select k.site_id, s.name, sum(k.hours) as hours, sum(k.earned) as earned, sum(k.paid) as paid, max(k.dt) as last_date
+        from (
+          select e.site_id, coalesce(e.hours, 0) as hours, coalesce(e.driver_wage, 0) as earned, 0::numeric as paid, e.date as dt
+            from public.entries e where e.driver_id = d.id
+          union all
+          select p.site_id, 0::numeric, 0::numeric, coalesce(p.amount, 0), p.date
+            from public.driver_payments p where p.driver_id = d.id
+        ) k left join public.sites s on s.id = k.site_id
+        group by k.site_id, s.name
+      ) x
+    ), '[]'::jsonb),
+    'statement', public.driver_statement(d.id)
+  );
+end $$;
