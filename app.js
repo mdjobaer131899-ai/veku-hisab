@@ -87,11 +87,11 @@ function fnErrText(e){return FNERR[e&&e.code]||errText(e);}
 var S={phase:'boot',role:null,user:null,needSetup:false,tab:'home',bookSite:{},repAll:false,sub:{book:'daily',acc:'sites',own:'sum'},brk:null,siteExtra:{},veku:'v1',fy:'',
   settings:normSettings(null),drivers:[],entries:[],repairs:[],pending:[],dbal:{},dpaid:{},dpays:[],spaid:{},sbal:[],sites:[],ssum:{},sitePays:[],ownerTx:[],cash:null,season:null,seasonFrom:'',seasonTo:'',
   openDriver:null,openShop:null,openSite:null,stmt:{},dbSite:{},dbAll:{},shopStmt:{},siteStmt:{},
-  acct:null,pub:{vekus:normVekus(),shops:[],sites:[]},mine:[],apDep:{},apDrv:{},apFuel:{},
+  acct:null,pub:{vekus:normVekus(),shops:[],sites:[]},mine:[],apDep:{},apDrv:{},apFuel:{},apVeku:null,
   loadErr:'',ownersDraft:null,ownersDirty:false,shown:''};
 function resetData(){
   S.settings=normSettings(null);S.drivers=[];S.entries=[];S.repairs=[];S.pending=[];S.dbal={};S.dpaid={};S.spaid={};S.sbal=[];S.stmt={};S.shopStmt={};
-  S.sites=[];S.ssum={};S.siteStmt={};S.openSite=null;S.sitePays=[];S.ownerTx=[];S.cash=null;S.season=null;S.seasonFrom='';S.seasonTo='';S.apDep={};S.apDrv={};S.apFuel={};
+  S.sites=[];S.ssum={};S.siteStmt={};S.openSite=null;S.sitePays=[];S.ownerTx=[];S.cash=null;S.season=null;S.seasonFrom='';S.seasonTo='';S.apDep={};S.apDrv={};S.apFuel={};S.apVeku=null;
   S.acct=null;S.mine=[];S.ownersDraft=null;S.ownersDirty=false;S.tab='home';S.brk=null;S.siteExtra={};S.openDriver=null;S.openShop=null;
 }
 
@@ -438,30 +438,63 @@ var QI={
   day:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
   fuel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M7 8h4"/><path d="M14 10h2a2 2 0 0 1 2 2v4.5a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>'
 };
-function qbtn(k,icon,label,sub,cls){return '<button type="button" class="qbtn'+(cls?' '+cls:'')+'" data-quick="'+k+'">'+icon+'<span>'+label+'</span><small>'+sub+'</small></button>';}
+function qbtn(k,icon,label,sub,cls){return '<button type="button" class="qbtn'+(cls?' '+cls:'')+'" data-quick="'+k+'">'+icon+'<span>'+label+'</span>'+(sub?'<small>'+sub+'</small>':'')+'</button>';}
 function tile(go,label,val,cls,sub){return '<button type="button" class="tile" data-go="'+go+'"><span>'+label+'</span><b class="'+(cls||'')+'">'+val+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</button>';}
-function topList(items){items=items.filter(function(x){return Math.round(x[1])>0;}).sort(function(a,b){return b[1]-a[1];});return items.slice(0,3).map(function(x){return esc(x[0])+' '+tk(x[1]);}).join(' · ');}
+function topList(items,n){items=items.filter(function(x){return Math.round(x[1])>0;}).sort(function(a,b){return b[1]-a[1];});return items.slice(0,n||3).map(function(x){return esc(x[0])+' '+tk(x[1]);}).join(' · ');}
 function homeHTML(){
-  var h='',list=S.pending.slice().sort(byDate);
-  if(list.length)h+='<div class="panel-head"><p class="eyebrow">ড্রাইভারের পাঠানো হিসাব</p><h2>কনফার্ম করুন: '+DIG(list.length)+'টি</h2><p class="hint">দেখে মিলিয়ে "কনফার্ম" চাপুন। সেদিন সাইট থেকে টাকা পেলে বা ড্রাইভারকে দিলে সাথে লিখে দিন।</p></div>'+approveCardsHTML(list);
-  h+='<section class="panel"><div class="panel-head"><h2>কী লিখবেন?</h2></div><div class="qgrid">'+
-    qbtn('entry',QI.day,'দৈনিক কাজ লিখুন','খাতার মতো: ঘণ্টা, ডিজেল, সাইট থেকে পেলাম, ড্রাইভারকে দিলাম','wide')+
-    qbtn('site-in',QI.inn,'সাইট থেকে টাকা পেলাম','হাতে টাকা এলে')+
-    qbtn('expense',QI.tool,'ভেকুর খরচ','মেরামত, যন্ত্রাংশ, অন্যান্য')+
-    qbtn('pay-driver',QI.man,'ড্রাইভারকে টাকা দিলাম','মজুরি বা অগ্রিম')+
-    qbtn('pay-shop',QI.fuel,'ডিজেলের দোকানে দিলাম','বাকি শোধ')+
-    '</div>'+(list.length?'':'<div class="actions"><button type="button" class="btn small ghost" data-act="refresh">ড্রাইভারের নতুন হিসাব দেখুন</button></div>')+'</section>';
+  var list=S.pending.slice().sort(byDate);
+  var byV={v1:[],v2:[]};list.forEach(function(p){(byV[p.veku]||(byV[p.veku]=[])).push(p);});
+  if(S.apVeku&&!(byV[S.apVeku]||[]).length)S.apVeku=null;
+  if(S.apVeku)return confirmPageHTML(S.apVeku,byV);
+  var h='';
+  /* 1. waiting for confirmation: one small box per excavator */
+  if(list.length){
+    h+='<section class="panel cbox"><div class="cbox-head"><h2>কনফার্ম বাকি</h2><span class="cnt">'+DIG(list.length)+'টি</span></div><div class="cgrid">'+
+      VK.map(function(v){var L=byV[v]||[],n=L.length;
+        var span=n?(sdate(L[0].date)+(L[n-1].date!==L[0].date?' – '+sdate(L[n-1].date):'')):'';
+        return '<button type="button" class="cv '+v+(n?'':' done')+'" '+(n?'data-apveku="'+v+'"':'disabled')+'>'+plate(v)+'<span class="cvn">'+esc(vName(v))+'</span>'+
+          (n?'<b>'+DIG(n)+'টি</b><small>'+span+'</small>':'<small>সব কনফার্ম ✓</small>')+'</button>';}).join('')+
+      '</div></section>';
+  }
+  /* 2. what to write: one compact row */
+  h+='<section class="qrow" aria-label="কী লিখবেন">'+
+    qbtn('entry',QI.day,'দৈনিক কাজ','','main')+qbtn('site-in',QI.inn,'সাইট থেকে পেলাম','')+qbtn('expense',QI.tool,'ভেকুর খরচ','')+
+    qbtn('pay-driver',QI.man,'ড্রাইভারকে দিলাম','')+qbtn('pay-shop',QI.fuel,'ডিজেলের দোকানে দিলাম','')+'</section>';
+  /* 3. at a glance */
   var d=duesNow(),c=S.cash&&S.cash.all?cashIn(S.cash.all)-cashOut(S.cash.all):null;
-  var siteL=topList(S.sites.filter(sitePriced).map(function(x){return [x.name,siteDue(x)];}));
-  var shopL=topList(shopNames().map(function(n){return [n,shopBal(n).bal];}));
-  var drvL=topList(activeDrivers().map(function(x){return [x.name,dBal(x.id).bal];}));
-  h+='<section class="panel"><div class="panel-head"><h2>আজ পর্যন্ত</h2><p class="hint">যেকোনো ঘরে চাপ দিলে বিস্তারিত দেখাবে।</p></div><div class="tiles">'+
-    (c!=null&&c<0?tile('cash','হাতের টাকার চেয়ে বেশি খরচ',tka(c),'neg','নিজের পকেট থেকে গেছে'):tile('cash','হাতে থাকার কথা',c==null?'…':tka(c),'','ক্যাশ গুনে মিলিয়ে নিন'))+
-    tile('sites','সাইটের কাছে পাওনা',tk(d.site),d.site>0?'pos':'',siteL)+
-    tile('diesel','ডিজেলের দোকানে বাকি',tk(d.shop),d.shop>0?'neg':'',shopL)+
-    tile('drivers','ড্রাইভারদের দিতে হবে',tk(d.drv),d.drv>0?'neg':'',drvL)+
-  '</div></section>';
+  var t1=totals('v1'),t2=totals('v2'),net=t1.net+t2.net;
+  var siteL=topList(S.sites.filter(sitePriced).map(function(x){return [x.name,siteDue(x)];}),2);
+  var shopL=topList(shopNames().map(function(n){return [n,shopBal(n).bal];}),2);
+  var drvL=topList(activeDrivers().map(function(x){return [x.name,dBal(x.id).bal];}),2);
+  h+='<section class="panel glance"><button type="button" class="cash" data-go="cash"><span>'+(c!=null&&c<0?'হাতের টাকার চেয়ে বেশি খরচ':'হাতে থাকার কথা')+'</span><b>'+(c==null?'…':tka(c))+'</b><small>ক্যাশ গুনে মিলিয়ে নিন →</small></button>'+
+    '<div class="tiles">'+
+    tile('sites','সাইটের কাছে পাওনা',tk(d.site),d.site>0?'due':'',siteL)+
+    tile('drivers','ড্রাইভারদের দিতে হবে',tk(d.drv),d.drv>0?'due':'',drvL)+
+    tile('diesel','ডিজেলের দোকানে বাকি',tk(d.shop),d.shop>0?'due':'',shopL||(d.shop>0?'':'কোনো বাকি নেই'))+
+    tile('sum','নিট '+netWord(net),tka(net),net>0?'pos':'',periodLabel())+
+    '</div></section>';
+  /* 4. each excavator */
+  h+='<div class="vmini">'+vminiHTML('v1',t1)+vminiHTML('v2',t2)+'</div>';
   return h;
+}
+function vminiHTML(v,t){
+  var mon=todayISO().slice(0,7),E=S.entries.filter(function(e){return e.veku===v&&+e.hours>0;});
+  var mh=sum(E.filter(function(e){return e.date.slice(0,7)===mon;}),function(e){return e.hours;});
+  var last=E.length?E.reduce(function(a,b){return byDate(a,b)>=0?a:b;}):null;
+  var lastDay=last?E.filter(function(e){return e.date===last.date;}):[];
+  return '<button type="button" class="vm '+v+'" data-go="daily" data-veku="'+v+'"><span class="vmh">'+plate(v)+'<b>'+esc(vName(v))+'</b></span>'+
+    '<span class="vmk"><small>এই মাসে</small><b>'+q1(mh)+' ঘণ্টা</b></span>'+
+    (last?'<span class="vmk"><small>শেষ কাজ · '+sdate(last.date)+'</small><b class="sm">'+esc(siteName(last)||'—')+' · '+q1(sum(lastDay,function(e){return e.hours;}))+' ঘণ্টা</b></span>':'<span class="vmk"><small>এখনও কাজ লেখা নেই</small></span>')+
+    '<span class="vmk"><small>নিট '+netWord(t.net)+'</small><b class="sm '+(t.net>0?'pos':'')+'">'+tka(t.net)+'</b></span></button>';
+}
+function confirmPageHTML(v,byV){
+  var L=byV[v],o=v==='v1'?'v2':'v1',on=(byV[o]||[]).length;
+  return '<div class="cpage"><button type="button" class="backbtn" data-apback="1">← হোমে ফিরুন</button>'+
+    '<div class="cpage-head">'+plate(v)+'<h2>'+esc(vName(v))+' · কনফার্ম করুন</h2><span class="cnt">'+DIG(L.length)+'টি</span></div>'+
+    '<p class="hint">দেখে মিলিয়ে "কনফার্ম" চাপুন। সেদিন সাইট থেকে টাকা পেলে বা ড্রাইভারকে দিলে সাথে লিখে দিন।</p>'+
+    approveCardsHTML(L)+
+    (on?'<button type="button" class="btn wide" data-apveku="'+o+'">'+plate(o)+' '+esc(vName(o))+'-এর '+DIG(on)+'টি কনফার্ম বাকি →</button>':'')+
+  '</div>';
 }
 function quick(k){
   if(k==='entry')openSheet('entry',null,null,{lockType:true});
@@ -503,27 +536,27 @@ function apEntry(p){
     fuel_pay:cost>0?(S.apFuel[p.id]==='due'&&p.fuel_src?'due':'cash'):'',deposit:0,driver_wage:w==null?0:w,driver_id:p.driver_id||null,remarks:p.remarks||''};
 }
 function approveCardsHTML(list){
-  return '<div class="plist">'+list.map(function(p){
-    var e=apEntry(p),d=driverBy(p.driver_id),rate=e.litres>0&&e.fuel_cost>0?Math.round(e.fuel_cost/e.litres*100)/100:0;
-    var wageLine=wageFor(p.driver_id,p.hours)==null?'<p class="warn">'+esc(driverName(p.driver_id))+'-এর মজুরি প্রতিবার লেখা হয়। "বদলে কনফার্ম" চেপে মজুরি লিখুন।</p>':
-      '<dl class="facts">'+(e.fuel_cost>0?'<div><dt>ডিজেল'+(e.fuel_src?' ('+esc(e.fuel_src)+')':'')+'</dt><dd>'+q1(e.litres)+' লি.'+(rate?' × '+tk(rate):'')+' = '+tk(e.fuel_cost)+'</dd></div>':'')+
-      '<div><dt>মজুরি ('+esc(driverName(p.driver_id))+')</dt><dd>'+(d&&d.rate_type==='hour'?q1(p.hours)+' × '+tk(d.rate)+' = ':'')+tk(e.driver_wage)+'</dd></div></dl>';
+  return '<div class="aplist">'+list.map(function(p){
+    var e=apEntry(p),d=driverBy(p.driver_id),manual=wageFor(p.driver_id,p.hours)==null;
     var newSite=!p.site_id&&p.site_name&&!siteByName(p.site_name);
-    return '<article class="pcard"><div class="phead">'+plate(p.veku)+'<b>'+esc(vName(p.veku))+'</b><span class="muted">'+fullDate(p.date)+'</span></div>'+
-      '<div class="pnums"><span>চালিয়েছে<b>'+q1(p.hours)+' ঘণ্টা</b></span>'+(e.litres>0?'<span>ডিজেল<b>'+q1(e.litres)+' লিটার</b></span>':'')+'</div>'+
-      (siteName(p)?'<p class="fuelline">সাইট: <b>'+esc(siteName(p))+'</b>'+(newSite?' <span class="st pending">নতুন, তালিকায় যোগ হবে</span>':'')+'</p>':'<p class="warn">কোনো সাইট বাছাই করা নেই। "বদলে কনফার্ম" চেপে সাইট বেছে দিন।</p>')+
-      wageLine+
+    var bits=['<span><b>'+q1(p.hours)+'</b> ঘণ্টা</span>'];
+    if(!manual)bits.push('<span>মজুরি <b>'+tk(e.driver_wage)+'</b></span>');
+    if(e.litres>0||e.fuel_cost>0)bits.push('<span>ডিজেল <b>'+q1(e.litres)+' লি.</b>'+(e.fuel_cost?' = '+tk(e.fuel_cost):'')+(e.fuel_src?' <em>('+esc(e.fuel_src)+')</em>':'')+'</span>');
+    return '<article class="apc">'+
+      '<div class="apc-top"><b>'+fullDate(p.date)+'</b><span class="muted">'+esc(driverName(p.driver_id))+'</span></div>'+
+      (siteName(p)?'<p class="apc-site">'+esc(siteName(p))+(newSite?' <span class="st pending">নতুন সাইট</span>':'')+'</p>':'<p class="warn">কোনো সাইট বাছাই করা নেই। "বদলে কনফার্ম" চেপে সাইট দিন।</p>')+
+      '<div class="apc-nums">'+bits.join('')+'</div>'+
+      (manual?'<p class="warn">'+esc(driverName(p.driver_id))+'-এর মজুরি প্রতিবার লেখা হয়। "বদলে কনফার্ম" চেপে মজুরি লিখুন।</p>':'')+
+      (p.remarks?'<p class="hint">মন্তব্য: '+esc(p.remarks)+'</p>':'')+
       (e.fuel_cost>0&&e.fuel_src?'<div class="fpay"><span>ডিজেলের টাকা</span><div class="seg2">'+
         '<button type="button" data-apfuel="'+esc(p.id)+'|cash" aria-pressed="'+(e.fuel_pay!=='due')+'">আজই দেওয়া</button>'+
         '<button type="button" data-apfuel="'+esc(p.id)+'|due" aria-pressed="'+(e.fuel_pay==='due')+'">বাকি রাখলাম</button></div>'+
         (e.fuel_pay==='due'?'<small>'+esc(e.fuel_src)+'-এর নামে '+tk(e.fuel_cost)+' বাকি উঠবে</small>':'')+'</div>':'')+
-      (p.remarks?'<p class="hint">মন্তব্য: '+esc(p.remarks)+'</p>':'')+
       '<div class="grid2">'+
-      '<label class="field"><span>সাইট থেকে পেলাম (৳)</span><input type="text" class="num key" inputmode="decimal" autocomplete="off" placeholder="০" id="apd-'+esc(p.id)+'" data-apdep="'+esc(p.id)+'" value="'+esc(S.apDep[p.id]||'')+'"></label>'+
+      '<label class="field"><span>সাইট থেকে পেলাম (৳)</span><input type="text" class="num" inputmode="decimal" autocomplete="off" placeholder="০" id="apd-'+esc(p.id)+'" data-apdep="'+esc(p.id)+'" value="'+esc(S.apDep[p.id]||'')+'"></label>'+
       '<label class="field"><span>ড্রাইভারকে দিলাম (৳)</span><input type="text" class="num" inputmode="decimal" autocomplete="off" placeholder="০" data-apdrv="'+esc(p.id)+'" value="'+esc(S.apDrv[p.id]||'')+'"></label>'+
-      '</div><p class="hint">না পেলে বা না দিলে খালি রাখুন।</p>'+
-      '<button type="button" class="btn primary wide" data-apgo="'+esc(p.id)+'">কনফার্ম</button>'+
-      '<div class="actions"><button type="button" class="btn ghost small" data-approve="'+esc(p.id)+'">বদলে কনফার্ম</button></div>'+
+      '</div>'+
+      '<div class="apc-act"><button type="button" class="btn primary" data-apgo="'+esc(p.id)+'">কনফার্ম</button><button type="button" class="btn ghost small" data-approve="'+esc(p.id)+'">বদলে কনফার্ম</button></div>'+
     '</article>';
   }).join('')+'</div>';
 }
@@ -1652,6 +1685,7 @@ $('#tabs').addEventListener('click',function(e){
   try{b.scrollIntoView({inline:'nearest',block:'nearest'});}catch(err){}
 });
 function switchTab(t){
+  S.apVeku=null;
   if(S.tab==='owners'&&S.ownersDirty&&t!=='owners')toast('সেটিংস এখনও সংরক্ষণ হয়নি');
   goTab(t);if(S.tab==='owners'&&!S.ownersDirty)S.ownersDraft=null;
   render();window.scrollTo(0,0);
@@ -1695,6 +1729,8 @@ document.addEventListener('click',function(e){
     else if(act==='my-password')openMini('my-password',{});
     return;
   }
+  if((x=t.closest('[data-apveku]'))){S.apVeku=x.dataset.apveku;render();window.scrollTo(0,0);return;}
+  if((x=t.closest('[data-apback]'))){S.apVeku=null;render();window.scrollTo(0,0);return;}
   if((x=t.closest('[data-apfuel]'))){var fz=x.dataset.apfuel.split('|');if(fz[1]==='due')S.apFuel[fz[0]]='due';else delete S.apFuel[fz[0]];render();return;}
   if((x=t.closest('[data-dbsite]'))){var pz=x.dataset.dbsite.split('|');S.dbSite[pz[0]]=pz[1]==='*'?null:pz[1];render();return;}
   if((x=t.closest('[data-dball]'))){var kz=x.dataset.dball;S.dbAll[kz]=!S.dbAll[kz];render();return;}
