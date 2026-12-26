@@ -523,9 +523,9 @@ function acctSiteHTML(cur,drv){
   var mine=drv&&S.brk&&S.brk.drvWork[drv]?S.brk.drvWork[drv].map(function(x){return x.site_id;}):[];
   var list=S.sites.filter(function(s){return s.status!=='done'||mine.indexOf(s.id)>=0||s.id===cur;});
   list.sort(function(a,b){return (mine.indexOf(b.id)>=0?1:0)-(mine.indexOf(a.id)>=0?1:0);});
-  return '<label class="field"><span>কোন সাইটের হিসাবে</span><select id="mSite"><option value="">— সাইট বাছুন —</option>'+
+  return '<label class="field"><span>কোন সাইটের কাজের মজুরি</span><select id="mSite"><option value="">— সাইট বাছুন —</option>'+
     list.map(function(s){return '<option value="'+esc(s.id)+'"'+(s.id===cur?' selected':'')+'>'+esc(s.name)+'</option>';}).join('')+
-    '<option value="none"'+(cur==='none'?' selected':'')+'>কোনো সাইটের হিসাবে নয়</option></select></label>';
+    '<option value="none"'+(cur==='none'?' selected':'')+'>কোনো সাইটের নয় (অগ্রিম)</option></select></label>';
 }
 function pickHTML(label,opts){return '<label class="field"><span>'+label+'</span><select id="mPick"><option value="">— বাছুন —</option>'+opts.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>';}).join('')+'</select></label>';}
 
@@ -1411,7 +1411,7 @@ function openMini(mode,o){
     title=M.pick?'ড্রাইভারকে টাকা দিলাম':driverName(M.id)+'-কে টাকা দিলেন';
     body=(M.pick?pickHTML('কোন ড্রাইভারকে',activeDrivers().map(function(x){var b=dBal(x.id).bal;return [x.id,x.name+(b>0?' · পাবে '+tk(b):b<0?' · বেশি নিয়েছে '+tka(b):'')];})):
       '<p class="from">'+(dBal(M.id).bal<0?'এখন বেশি নিয়েছে: ':'এখন বাকি পাবে: ')+tka(dBal(M.id).bal)+'</p>')+payFields(o.rec,o.date)+
-      acctSiteHTML(o.rec?(o.rec.site_id||''):(o.siteId||(M.pick?'':drvLastSite(M.id))),M.id)+'<p class="hint">সাইটের জমা টাকা থেকে দেওয়া। সাইটের পাওনায় কোনো যোগ-বিয়োগ হবে না।</p>';
+      acctSiteHTML(o.rec?(o.rec.site_id||''):(o.siteId||(M.pick?'':drvLastSite(M.id))),M.id)+'<p class="hint">এটা শুধু ড্রাইভারের হিসাবে সাইট আলাদা দেখানোর জন্য, খাতায় সাইটের পাতায় লেখার মতো। সাইটের পাওনা এতে কমে না। সাইট টাকা দিলে সেটা "সাইট থেকে পেলাম"-এ লিখুন।</p>';
     if(o.rec)del='মুছে ফেলুন';
   }else if(mode==='pay-shop'){
     M.rec=o.rec||null;M.pick=!M.shop;M.payer='';
