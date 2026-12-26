@@ -139,6 +139,9 @@ button{font:inherit;color:inherit}
 .qbtn svg{width:26px;height:26px;color:var(--amber-ink)}
 .qbtn small{font-weight:400;font-size:12.5px;color:var(--muted);line-height:1.35}
 .qbtn:active{transform:translateY(1px)}
+.qbtn.wide{grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;column-gap:12px;min-height:0;background:var(--yellow-soft);border-color:var(--yellow)}
+.qbtn.wide svg{grid-row:span 2;background:var(--surface)}
+.qbtn.wide span{font-size:17px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .tile{display:grid;gap:2px;align-content:start;text-align:left;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);cursor:pointer;min-width:0}
 .tile span{font-size:13px;color:var(--muted)}
@@ -154,8 +157,39 @@ button{font:inherit;color:inherit}
 .wtable tr.click{cursor:pointer}
 .wtable tr.click .nm{font-weight:600;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
 .wtable tr[aria-selected="true"] td{background:var(--amber-soft)}
-.mysite-box{display:grid;gap:10px;margin-top:4px;padding:12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface)}
-.mysite-box h4{margin:0;font:650 16px/1.3 var(--f-body)}
+/* diesel paid today or left due, on the confirm card */
+.fpay{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.fpay>span{font-size:13.5px;font-weight:600}
+.fpay .seg2 button{min-height:40px}
+.fpay small{font-size:12.5px;color:var(--amber-ink)}
+/* driver account as a day book */
+.dhead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.dbal{display:grid;justify-items:end;line-height:1.15}
+.dbal small{font-size:13px;color:var(--muted)}
+.dbal b{font:700 clamp(22px,6vw,28px)/1.1 var(--f-num);font-variant-numeric:tabular-nums}
+.dbook{display:grid;gap:8px}
+.dchips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.dchips::-webkit-scrollbar{display:none}
+.dchips button{flex:0 0 auto;display:grid;gap:1px;text-align:left;padding:7px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface);color:var(--ink);cursor:pointer;font:inherit}
+.dchips button b{font-size:14px;font-weight:600;white-space:nowrap}
+.dchips button small{font:500 12px/1.2 var(--f-num);color:var(--muted);white-space:nowrap}
+.dchips button[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.dchips button[aria-selected="true"] small{color:inherit;opacity:.8}
+table.daybook{width:100%;border-collapse:collapse;font-size:15px}
+.daybook th{font-size:12.5px;font-weight:500;color:var(--muted);text-align:left;padding:6px 4px;border-bottom:2px solid var(--line-strong)}
+.daybook td{padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+.daybook .n{text-align:right;font-family:var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap;padding-left:8px}
+.daybook th.n{font-family:var(--f-body)}
+.daybook td.sd{white-space:nowrap;color:var(--ink-2,var(--muted))}
+.daybook td small{display:block;font-size:11.5px;color:var(--muted);white-space:normal}
+.daybook td.pc{display:table-cell}
+.daybook td.pc>*{display:block}
+.daybook tr.click{cursor:pointer}
+.daybook tr.click:hover td{background:var(--surface-2)}
+.daybook .pamt{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px;margin-left:auto}
+.daybook tfoot td{font-weight:700;border-bottom:0;border-top:2px solid var(--line-strong)}
+.daybook tfoot tr.left td{border-top:1px solid var(--line);font-size:16px}
+.daybook tfoot tr.left td.n{font-size:19px}
 .wbox{display:grid;gap:4px}
 .wbox h4{margin:0;font:600 14px/1.3 var(--f-body)}
 details.howto{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px}
@@ -560,22 +594,14 @@ dialog.sheetdlg{border-radius:22px 22px 0 0}
       <div class="seg2" id="vekuSeg"></div>
     </fieldset>
     <div class="grid2">
-      <label class="field"><span>তারিখ <em>Date</em></span><input type="date" id="fDate" required></label>
+      <label class="field"><span>তারিখ</span><input type="date" id="fDate" required></label>
       <label class="field" data-group="entry"><span>সাইট</span><select id="fSiteSel"></select></label>
-      <fieldset class="field" data-group="repair" style="grid-column:1/-1">
-        <legend>খরচের ধরন</legend>
-        <div class="seg2" id="kindSeg">
-          <button type="button" data-kind="মেরামত" aria-pressed="true">মেরামত</button>
-          <button type="button" data-kind="যন্ত্রাংশ" aria-pressed="false">যন্ত্রাংশ</button>
-          <button type="button" data-kind="অন্যান্য" aria-pressed="false">অন্যান্য</button>
-        </div>
-      </fieldset>
     </div>
     <div class="grp" data-group="entry">
       <label class="field" id="fSiteNewWrap" hidden><span>নতুন সাইটের নাম <em>সাইটের তালিকায় যোগ হবে</em></span><input type="text" id="fSiteNew" autocomplete="off" placeholder="যেমন: রহমানের পুকুর খনন"></label>
       <div class="grid2">
-        <label class="field"><span>সময় (ঘণ্টা) <em>Time</em></span><input type="text" class="num" id="fHours" inputmode="decimal" autocomplete="off" placeholder="০"></label>
-        <label class="field"><span>জমার পরিমাণ (৳) <em>Deposit</em></span><input type="text" class="num" id="fDeposit" inputmode="decimal" autocomplete="off" placeholder="০"></label>
+        <label class="field"><span>কত ঘণ্টা</span><input type="text" class="num" id="fHours" inputmode="decimal" autocomplete="off" placeholder="০"></label>
+        <label class="field"><span>সাইট থেকে পেলাম (৳)</span><input type="text" class="num" id="fDeposit" inputmode="decimal" autocomplete="off" placeholder="০"></label>
       </div>
       <fieldset class="field sub">
         <legend>ডিজেল <em>নেওয়া না হলে খালি রাখুন</em></legend>
@@ -584,9 +610,9 @@ dialog.sheetdlg{border-radius:22px 22px 0 0}
           <label class="field"><span>টাকা (৳)</span><input type="text" class="num" id="fFuel" inputmode="decimal" autocomplete="off" placeholder="০"><small class="hint" id="fuelHint"></small></label>
         </div>
         <label class="field"><span>কোথা থেকে</span><input type="text" id="fSrc" list="shopList" autocomplete="off" placeholder="দোকান বা পাম্পের নাম"></label>
-        <div class="seg2" id="fPaySeg" role="group" aria-label="নগদ না বাকি">
-          <button type="button" data-pay="cash" aria-pressed="false">নগদ</button>
-          <button type="button" data-pay="due" aria-pressed="false">বাকি</button>
+        <div class="seg2" id="fPaySeg" role="group" aria-label="ডিজেলের টাকা দেওয়া হয়েছে কি না">
+          <button type="button" data-pay="cash" aria-pressed="false">আজই দেওয়া</button>
+          <button type="button" data-pay="due" aria-pressed="false">বাকি রাখলাম</button>
         </div>
       </fieldset>
       <fieldset class="field sub">
@@ -595,14 +621,23 @@ dialog.sheetdlg{border-radius:22px 22px 0 0}
           <label class="field"><span>কে চালিয়েছে</span><select id="fDrvSel"></select></label>
           <label class="field"><span>তার মজুরি (৳)</span><input type="text" class="num" id="fDriver" inputmode="decimal" autocomplete="off" placeholder="০"><small class="hint" id="wageHint"></small></label>
         </div>
+        <label class="field" id="fDrvPaidWrap"><span>আজ ড্রাইভারকে দিলাম (৳) <em>না দিলে খালি রাখুন</em></span><input type="text" class="num" id="fDrvPaid" inputmode="decimal" autocomplete="off" placeholder="০"></label>
       </fieldset>
     </div>
     <div class="grid2" data-group="repair">
-      <label class="field" style="grid-column:1/-1"><span>খরচের বিবরণ <em>Description</em></span><input type="text" id="fDesc" autocomplete="off" placeholder="যেমন: হাইড্রোলিক পাইপ বদল"></label>
-      <label class="field"><span>টাকা (৳) <em>Amount</em></span><input type="text" class="num" id="fAmount" inputmode="decimal" autocomplete="off" placeholder="০"></label>
+      <label class="field" style="grid-column:1/-1"><span>কী খরচ</span><input type="text" id="fDesc" autocomplete="off" placeholder="যেমন: মবিল, অটো ভাড়া, হেলপার"></label>
+      <label class="field"><span>কত টাকা (৳)</span><input type="text" class="num" id="fAmount" inputmode="decimal" autocomplete="off" placeholder="০"></label>
     </div>
+    <fieldset class="field" data-group="repair">
+      <legend>ধরন <em>লিখলে নিজে বেছে নেবে, দরকার হলে বদলান</em></legend>
+      <div class="seg2" id="kindSeg">
+        <button type="button" data-kind="মেরামত" aria-pressed="true">মেরামত</button>
+        <button type="button" data-kind="যন্ত্রাংশ" aria-pressed="false">যন্ত্রাংশ</button>
+        <button type="button" data-kind="অন্যান্য" aria-pressed="false">অন্যান্য</button>
+      </div>
+    </fieldset>
     <div data-group="repair" id="fPayerWrap"></div>
-    <label class="field"><span>মন্তব্য <em>Remarks</em></span><input type="text" id="fRemarks" autocomplete="off"></label>
+    <label class="field"><span>মন্তব্য <em>দরকার হলে</em></span><input type="text" id="fRemarks" autocomplete="off"></label>
     <p class="form-err" id="formErr" role="alert" hidden></p>
     <div class="sheet-actions">
       <button type="button" class="btn danger" id="delBtn" hidden>মুছে ফেলুন</button>

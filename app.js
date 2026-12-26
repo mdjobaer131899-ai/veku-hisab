@@ -86,12 +86,12 @@ function fnErrText(e){return FNERR[e&&e.code]||errText(e);}
 /* ---------- state ---------- */
 var S={phase:'boot',role:null,user:null,needSetup:false,tab:'home',bookSite:{},repAll:false,sub:{book:'daily',acc:'sites',own:'sum'},brk:null,siteExtra:{},veku:'v1',fy:'',
   settings:normSettings(null),drivers:[],entries:[],repairs:[],pending:[],dbal:{},dpaid:{},dpays:[],spaid:{},sbal:[],sites:[],ssum:{},sitePays:[],ownerTx:[],cash:null,season:null,seasonFrom:'',seasonTo:'',
-  openDriver:null,openShop:null,openSite:null,stmt:{},shopStmt:{},siteStmt:{},
-  acct:null,pub:{vekus:normVekus(),shops:[],sites:[]},mine:[],openMine:false,mySite:null,apDep:{},
+  openDriver:null,openShop:null,openSite:null,stmt:{},dbSite:{},dbAll:{},shopStmt:{},siteStmt:{},
+  acct:null,pub:{vekus:normVekus(),shops:[],sites:[]},mine:[],apDep:{},apDrv:{},apFuel:{},
   loadErr:'',ownersDraft:null,ownersDirty:false,shown:''};
 function resetData(){
   S.settings=normSettings(null);S.drivers=[];S.entries=[];S.repairs=[];S.pending=[];S.dbal={};S.dpaid={};S.spaid={};S.sbal=[];S.stmt={};S.shopStmt={};
-  S.sites=[];S.ssum={};S.siteStmt={};S.openSite=null;S.sitePays=[];S.ownerTx=[];S.cash=null;S.season=null;S.seasonFrom='';S.seasonTo='';S.apDep={};
+  S.sites=[];S.ssum={};S.siteStmt={};S.openSite=null;S.sitePays=[];S.ownerTx=[];S.cash=null;S.season=null;S.seasonFrom='';S.seasonTo='';S.apDep={};S.apDrv={};S.apFuel={};
   S.acct=null;S.mine=[];S.ownersDraft=null;S.ownersDirty=false;S.tab='home';S.brk=null;S.siteExtra={};S.openDriver=null;S.openShop=null;
 }
 
@@ -133,7 +133,7 @@ function setBrk(rows){
   S.brk=b;
 }
 /* what each driver has taken, by the site whose account it was booked to ('' = no site chosen) */
-function qDpaid(){return fetchAll(function(){return sb.from('driver_payments').select('id,driver_id,site_id,amount,date').order('date').order('created_at');}).catch(function(){return null;});}
+function qDpaid(){return fetchAll(function(){return sb.from('driver_payments').select('id,driver_id,site_id,amount,date,note,paid_site_id').order('date').order('created_at');}).catch(function(){return null;});}
 function setDpaid(rows){S.dpays=rows||[];var m={};(rows||[]).forEach(function(r){var x=m[r.driver_id]||(m[r.driver_id]={});var k=r.site_id||'';x[k]=(x[k]||0)+(+r.amount||0);});S.dpaid=m;}
 function qSpaid(){return fetchAll(function(){return sb.from('shop_payments').select('shop,for_site_id,amount').order('date').order('created_at');}).catch(function(){return null;});}
 function setSpaid(rows){var m={};(rows||[]).forEach(function(r){var x=m[r.shop]||(m[r.shop]={});var k=r.for_site_id||'';x[k]=(x[k]||0)+(+r.amount||0);});S.spaid=m;}
@@ -435,20 +435,22 @@ var QI={
   inn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v11"/><path d="M7 9l5 5 5-5"/><path d="M4 16v4h16v-4"/></svg>',
   tool:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3.5 17.5v3h3l5.7-5.7a4 4 0 0 0 5.3-5.3l-2.4 2.4-2.6-.6-.6-2.6z"/></svg>',
   man:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>',
+  day:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
   fuel:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M3 21h12"/><path d="M7 8h4"/><path d="M14 10h2a2 2 0 0 1 2 2v4.5a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>'
 };
-function qbtn(k,icon,label,sub){return '<button type="button" class="qbtn" data-quick="'+k+'">'+icon+'<span>'+label+'</span><small>'+sub+'</small></button>';}
+function qbtn(k,icon,label,sub,cls){return '<button type="button" class="qbtn'+(cls?' '+cls:'')+'" data-quick="'+k+'">'+icon+'<span>'+label+'</span><small>'+sub+'</small></button>';}
 function tile(go,label,val,cls,sub){return '<button type="button" class="tile" data-go="'+go+'"><span>'+label+'</span><b class="'+(cls||'')+'">'+val+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</button>';}
 function topList(items){items=items.filter(function(x){return Math.round(x[1])>0;}).sort(function(a,b){return b[1]-a[1];});return items.slice(0,3).map(function(x){return esc(x[0])+' '+tk(x[1]);}).join(' · ');}
 function homeHTML(){
   var h='',list=S.pending.slice().sort(byDate);
-  if(list.length)h+='<div class="panel-head"><p class="eyebrow">ড্রাইভারের পাঠানো হিসাব</p><h2>কনফার্ম করুন: '+DIG(list.length)+'টি</h2><p class="hint">সাইট থেকে টাকা পেলে লিখে "কনফার্ম" চাপুন। না পেলে খালি রেখেই কনফার্ম করুন।</p></div>'+approveCardsHTML(list);
+  if(list.length)h+='<div class="panel-head"><p class="eyebrow">ড্রাইভারের পাঠানো হিসাব</p><h2>কনফার্ম করুন: '+DIG(list.length)+'টি</h2><p class="hint">দেখে মিলিয়ে "কনফার্ম" চাপুন। সেদিন সাইট থেকে টাকা পেলে বা ড্রাইভারকে দিলে সাথে লিখে দিন।</p></div>'+approveCardsHTML(list);
   h+='<section class="panel"><div class="panel-head"><h2>কী লিখবেন?</h2></div><div class="qgrid">'+
+    qbtn('entry',QI.day,'দৈনিক কাজ লিখুন','খাতার মতো: ঘণ্টা, ডিজেল, সাইট থেকে পেলাম, ড্রাইভারকে দিলাম','wide')+
     qbtn('site-in',QI.inn,'সাইট থেকে টাকা পেলাম','হাতে টাকা এলে')+
     qbtn('expense',QI.tool,'ভেকুর খরচ','মেরামত, যন্ত্রাংশ, অন্যান্য')+
     qbtn('pay-driver',QI.man,'ড্রাইভারকে টাকা দিলাম','মজুরি বা অগ্রিম')+
     qbtn('pay-shop',QI.fuel,'ডিজেলের দোকানে দিলাম','বাকি শোধ')+
-    '</div><div class="actions"><button type="button" class="btn small ghost" data-add="entry">+ দৈনিক কাজ নিজে লিখুন</button>'+(list.length?'':'<button type="button" class="btn small ghost" data-act="refresh">ড্রাইভারের নতুন হিসাব দেখুন</button>')+'</div></section>';
+    '</div>'+(list.length?'':'<div class="actions"><button type="button" class="btn small ghost" data-act="refresh">ড্রাইভারের নতুন হিসাব দেখুন</button></div>')+'</section>';
   var d=duesNow(),c=S.cash&&S.cash.all?cashIn(S.cash.all)-cashOut(S.cash.all):null;
   var siteL=topList(S.sites.filter(sitePriced).map(function(x){return [x.name,siteDue(x)];}));
   var shopL=topList(shopNames().map(function(n){return [n,shopBal(n).bal];}));
@@ -462,7 +464,8 @@ function homeHTML(){
   return h;
 }
 function quick(k){
-  if(k==='site-in')openMini('site-pay',{});
+  if(k==='entry')openSheet('entry',null,null,{lockType:true});
+  else if(k==='site-in')openMini('site-pay',{});
   else if(k==='expense')openSheet('repair',null,null,{lockType:true});
   else if(k==='pay-driver')openMini('pay-driver',{});
   else if(k==='pay-shop')openMini('pay-shop',{});
@@ -494,15 +497,10 @@ function acctSiteHTML(cur,drv){
 function pickHTML(label,opts){return '<label class="field"><span>'+label+'</span><select id="mPick"><option value="">— বাছুন —</option>'+opts.map(function(o){return '<option value="'+esc(o[0])+'">'+esc(o[1])+'</option>';}).join('')+'</select></label>';}
 
 /* ----- owner: approvals ----- */
-function fuelLine(x){
-  if(!(+x.litres>0)&&!x.fuel_src)return '';
-  var rate=+x.litres>0&&+x.fuel_cost>0?Math.round(x.fuel_cost/x.litres*100)/100:0;
-  return '<p class="fuelline">ডিজেল'+(x.fuel_src?' ('+esc(x.fuel_src)+')':'')+': '+q1(x.litres)+' লিটার'+(rate?' × '+tk(rate)+' = <b>'+tk(x.fuel_cost)+'</b>':(+x.fuel_cost?' · '+tk(x.fuel_cost):''))+(x.fuel_pay?' <span class="st '+x.fuel_pay+'">'+PAYL[x.fuel_pay]+'</span>':' <span class="st pending">নগদ না বাকি, আপনি বাছবেন</span>')+'</p>';
-}
 function apEntry(p){
   var w=wageFor(p.driver_id,p.hours),cost=+p.fuel_cost||0;
   return {veku:p.veku,date:p.date,site_id:p.site_id||null,site:siteName(p),rate:siteRate(p.site_id),hours:+p.hours||0,litres:+p.litres||0,fuel_cost:cost,fuel_src:p.fuel_src||'',
-    fuel_pay:cost>0?(p.fuel_src?'due':'cash'):'',deposit:0,driver_wage:w==null?0:w,driver_id:p.driver_id||null,remarks:p.remarks||''};
+    fuel_pay:cost>0?(S.apFuel[p.id]==='due'&&p.fuel_src?'due':'cash'):'',deposit:0,driver_wage:w==null?0:w,driver_id:p.driver_id||null,remarks:p.remarks||''};
 }
 function approveCardsHTML(list){
   return '<div class="plist">'+list.map(function(p){
@@ -515,9 +513,15 @@ function approveCardsHTML(list){
       '<div class="pnums"><span>চালিয়েছে<b>'+q1(p.hours)+' ঘণ্টা</b></span>'+(e.litres>0?'<span>ডিজেল<b>'+q1(e.litres)+' লিটার</b></span>':'')+'</div>'+
       (siteName(p)?'<p class="fuelline">সাইট: <b>'+esc(siteName(p))+'</b>'+(newSite?' <span class="st pending">নতুন, তালিকায় যোগ হবে</span>':'')+'</p>':'<p class="warn">কোনো সাইট বাছাই করা নেই। "বদলে কনফার্ম" চেপে সাইট বেছে দিন।</p>')+
       wageLine+
-      (e.fuel_cost>0&&e.fuel_src?'<p class="hint">কনফার্ম করলে '+esc(e.fuel_src)+'-এর নামে '+tk(e.fuel_cost)+' বাকি উঠবে।</p>':'')+
+      (e.fuel_cost>0&&e.fuel_src?'<div class="fpay"><span>ডিজেলের টাকা</span><div class="seg2">'+
+        '<button type="button" data-apfuel="'+esc(p.id)+'|cash" aria-pressed="'+(e.fuel_pay!=='due')+'">আজই দেওয়া</button>'+
+        '<button type="button" data-apfuel="'+esc(p.id)+'|due" aria-pressed="'+(e.fuel_pay==='due')+'">বাকি রাখলাম</button></div>'+
+        (e.fuel_pay==='due'?'<small>'+esc(e.fuel_src)+'-এর নামে '+tk(e.fuel_cost)+' বাকি উঠবে</small>':'')+'</div>':'')+
       (p.remarks?'<p class="hint">মন্তব্য: '+esc(p.remarks)+'</p>':'')+
-      '<label class="field"><span>সাইট থেকে পেলেন (৳) <em>না পেলে খালি রাখুন</em></span><input type="text" class="num key" inputmode="decimal" autocomplete="off" placeholder="০" id="apd-'+esc(p.id)+'" data-apdep="'+esc(p.id)+'" value="'+esc(S.apDep[p.id]||'')+'"></label>'+
+      '<div class="grid2">'+
+      '<label class="field"><span>সাইট থেকে পেলাম (৳)</span><input type="text" class="num key" inputmode="decimal" autocomplete="off" placeholder="০" id="apd-'+esc(p.id)+'" data-apdep="'+esc(p.id)+'" value="'+esc(S.apDep[p.id]||'')+'"></label>'+
+      '<label class="field"><span>ড্রাইভারকে দিলাম (৳)</span><input type="text" class="num" inputmode="decimal" autocomplete="off" placeholder="০" data-apdrv="'+esc(p.id)+'" value="'+esc(S.apDrv[p.id]||'')+'"></label>'+
+      '</div><p class="hint">না পেলে বা না দিলে খালি রাখুন।</p>'+
       '<button type="button" class="btn primary wide" data-apgo="'+esc(p.id)+'">কনফার্ম</button>'+
       '<div class="actions"><button type="button" class="btn ghost small" data-approve="'+esc(p.id)+'">বদলে কনফার্ম</button></div>'+
     '</article>';
@@ -529,13 +533,16 @@ async function quickApprove(id,btn){
   if(wageFor(p.driver_id,p.hours)==null){openSheet('entry',null,p);return;}
   if(!e.site_id&&!p.site_name){openSheet('entry',null,p);return;}
   e.deposit=num(S.apDep[id]||'');
+  var paidDrv=num(S.apDrv[id]||'');
+  if(paidDrv>0&&!p.driver_id){toast('কোন ড্রাইভারকে দিলেন, জানা নেই। "বদলে কনফার্ম" চাপুন।');return;}
   btn.disabled=true;btn.textContent='কনফার্ম হচ্ছে…';
   try{
     var created=false;
     if(!e.site_id&&p.site_name){var ex=siteByName(p.site_name);if(ex){e.site_id=ex.id;e.site=ex.name;e.rate=siteRate(ex.id);}else{var ns=await q(sb.from('sites').insert({name:p.site_name.trim()}).select('id').single());e.site_id=ns.id;e.site=p.site_name.trim();created=true;}}
     await q(sb.rpc('approve_submission',{p_id:id,p_entry:e}));
-    delete S.apDep[id];
-    toast('কনফার্ম হয়েছে'+(e.fuel_pay==='due'?' · '+e.fuel_src+'-এর বাকিতে '+tk(e.fuel_cost)+' উঠেছে':''));
+    if(paidDrv>0)await q(sb.from('driver_payments').insert({driver_id:p.driver_id,date:p.date,amount:paidDrv,note:'',paid_site_id:null,site_id:e.site_id||null}));
+    delete S.apDep[id];delete S.apDrv[id];delete S.apFuel[id];
+    toast('কনফার্ম হয়েছে'+(paidDrv>0?' · ড্রাইভারকে '+tk(paidDrv)+' দেওয়া লেখা হয়েছে':'')+(e.fuel_pay==='due'?' · '+e.fuel_src+'-এর বাকিতে '+tk(e.fuel_cost)+' উঠেছে':''));
     await addShopIfNew(e.fuel_src);
     var jobs=[reloadYear(),reloadBal(),qPending().then(function(r){S.pending=r||[];})];if(created)jobs.push(reloadSites());
     await Promise.all(jobs);
@@ -629,11 +636,6 @@ function stmtTable(rows,heads,clickAttr){
       return '<tr'+(ck?' class="click" tabindex="0" '+clickAttr+'="'+esc(r.id)+'"':'')+'><td class="sd">'+sdate(r.date)+'</td><td>'+r.text+'</td><td class="n">'+(r.kind!=='paid'?amt(r.amount):'')+'</td><td class="n">'+(r.kind==='paid'?amt(r.amount):'')+'</td></tr>';}).join('')+
     '</tbody></table></div>'+(rows.length>=300?'<p class="hint">শেষ ৩০০টি লেনদেন দেখানো হচ্ছে।</p>':'');
 }
-function driverStmtRows(list){
-  if(!list)return null;
-  return list.map(function(r){return {kind:r.kind,id:r.id,date:r.date,amount:+r.amount||0,
-    text:r.kind==='paid'?('টাকা নিয়েছেন'+(r.site?' · '+esc(r.site)+'-এর হিসাবে':'')+(r.note?' · '+esc(r.note):'')):(esc(vName(r.veku))+(r.site?' · '+esc(r.site):'')+' · '+q1(r.hours)+' ঘণ্টা')};});
-}
 function shopStmtRows(list){
   if(!list)return null;
   return list.map(function(r){return {kind:r.kind,id:r.id,date:r.date,amount:+r.amount||0,
@@ -667,34 +669,60 @@ function payReceipt(o){
 }
 function workHours(groups,fallback){return groups?sum(groups,function(g){return g.hours;}):(+fallback||0);}
 
-function paidByLines(bySite,total,selfLabel){
-  if(!bySite)return [];
-  var L=[],other=0;Object.keys(bySite).forEach(function(k){var x=siteBy(k);other+=bySite[k];L.push(esc(x?x.name:'সাইট')+' দিয়েছে '+tk(bySite[k]));});
-  if(!L.length)return [];
-  return (Math.abs(total-other)>0.5?[selfLabel+' '+tk(total-other)]:[]).concat(L);
-}
 function wtableHTML(title,head,rows,foot){
   if(!rows.length)return '';
   return '<div class="wbox"><h4>'+title+'</h4><table class="wtable"><thead><tr>'+head.map(function(x,i){return '<th'+(i?' class="n"':'')+'>'+x+'</th>';}).join('')+'</tr></thead><tbody>'+
     rows.map(function(r){return '<tr>'+r.map(function(c,i){return '<td'+(i?' class="n"':'')+'>'+c+'</td>';}).join('')+'</tr>';}).join('')+'</tbody>'+
     (foot?'<tfoot><tr>'+foot.map(function(c,i){return '<td'+(i?' class="n"':'')+'>'+c+'</td>';}).join('')+'</tr></tfoot>':'')+'</table></div>';
 }
-/* per site: what the driver earned there, what he took against that site's account, what is left */
-function driverSiteAcct(id){
-  var w=(S.brk&&S.brk.drvWork[id])||[],p=S.dpaid[id]||{},m={},order=[];
-  function g(k){if(!m[k]){m[k]={site_id:k,hours:0,bill:0,paid:0};order.push(k);}return m[k];}
-  w.forEach(function(x){var r=g(x.site_id||'');r.hours+=x.hours;r.bill+=x.amount;});
-  var rest=dBal(id).earned-sum(w,function(x){return x.amount;});if(S.brk&&Math.abs(rest)>0.5)g('').bill+=rest;
-  Object.keys(p).forEach(function(k){g(k).paid+=p[k];});
-  return order.map(function(k){return m[k];}).sort(function(a,b){return (a.site_id?0:1)-(b.site_id?0:1)||b.hours-a.hours||b.paid-a.paid;});
-}
 function leftCell(n){n=Math.round(+n||0);return n>0?'<span class="pos">'+tk(n)+'</span>':n<0?'<span class="neg">বেশি '+tka(n)+'</span>':'শোধ';}
-function driverSitesHTML(id){
-  var L=driverSiteAcct(id);if(!L.length)return '';
-  var rows=L.map(function(r){var st=r.site_id?siteBy(r.site_id):null;
-    return [(r.site_id?esc(st?st.name:'সাইট'):'সাইট বাছা নেই')+(r.hours?'<small class="wsub">'+q1(r.hours)+' ঘণ্টা</small>':''),r.bill?tk(r.bill):'—',r.paid?tk(r.paid):'—',leftCell(r.bill-r.paid)];});
-  var tb=sum(L,function(r){return r.bill;}),tp=sum(L,function(r){return r.paid;});
-  return wtableHTML('সাইটভিত্তিক হিসাব',['সাইট','বিল','নিয়েছে','বাকি'],rows,L.length>1?['মোট',tk(tb),tk(tp),leftCell(tb-tp)]:null);
+
+/* ----- driver account like the paper khata: one line a day — hours, wage, money given ----- */
+function drvRowsOwner(id){
+  var r=[];
+  S.entries.forEach(function(e){if(e.driver_id===id&&(+e.hours||+e.driver_wage))r.push({kind:'earn',id:e.id,date:e.date,hours:+e.hours||0,amount:+e.driver_wage||0,site_id:e.site_id||'',site:''});});
+  (S.dpays||[]).forEach(function(p){if(p.driver_id===id)r.push({kind:'paid',id:p.id,date:p.date,hours:0,amount:+p.amount||0,site_id:p.site_id||'',site:''});});
+  return r;
+}
+function drvRowsStmt(list){return (list||[]).map(function(x){return {kind:x.kind==='paid'?'paid':'earn',id:x.id,date:x.date,hours:+x.hours||0,amount:+x.amount||0,site_id:x.site_id||'',site:x.site||''};});}
+function dbSiteName(id,fallback){if(!id)return 'সাইট ছাড়া';var x=S.role==='owner'?siteBy(id):null;return x?x.name:(fallback||'সাইট');}
+function dayBookHTML(o){
+  var rows=o.rows||[],key=o.key,sites={},order=[];
+  rows.forEach(function(r){var k=r.site_id;if(!sites[k]){sites[k]={id:k,name:'',hours:0,earned:0,paid:0,last:''};order.push(k);}var x=sites[k];if(!x.name&&r.site)x.name=r.site;
+    if(r.kind==='earn'){x.hours+=r.hours;x.earned+=r.amount;}else x.paid+=r.amount;if(r.date>x.last)x.last=r.date;});
+  if(!rows.length)return '<p class="muted">এখনও কোনো কাজ বা টাকা দেওয়া লেখা হয়নি।</p>';
+  var L=order.map(function(k){return sites[k];}).sort(function(a,b){return a.last<b.last?1:a.last>b.last?-1:0;});
+  var sel=S.dbSite[key];if(sel==null||!sites[sel])sel=null;
+  var h='';
+  if(L.length>1){
+    h+='<div class="dchips" role="tablist" aria-label="সাইট বাছুন">'+
+      (function(){var al=Math.round(sum(L,function(x){return x.earned-x.paid;}));return '<button type="button" role="tab" data-dbsite="'+esc(key)+'|*" aria-selected="'+(sel===null)+'"><b>সব সাইট</b><small>'+(al>0?'বাকি '+tk(al):al<0?'বেশি '+tka(al):'শোধ')+'</small></button>';})()+
+      L.map(function(x){var left=Math.round(x.earned-x.paid);
+        return '<button type="button" role="tab" data-dbsite="'+esc(key)+'|'+esc(x.id)+'" aria-selected="'+(sel===x.id)+'"><b>'+esc(dbSiteName(x.id,x.name))+'</b><small>'+(left>0?'বাকি '+tk(left):left<0?'বেশি '+tka(left):'শোধ')+'</small></button>';}).join('')+'</div>';
+  }
+  var R=sel===null?rows:rows.filter(function(r){return r.site_id===sel;});
+  var days={},dl=[];
+  R.forEach(function(r){var d=days[r.date];if(!d){d=days[r.date]={date:r.date,hours:0,wage:0,pays:[],sites:[]};dl.push(d);}
+    if(r.kind==='earn'){d.hours+=r.hours;d.wage+=r.amount;}else d.pays.push(r);
+    if(r.site_id&&d.sites.indexOf(r.site_id)<0&&r.kind==='earn')d.sites.push(r.site_id);});
+  dl.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0;});
+  var th=sum(R,function(r){return r.kind==='earn'?r.hours:0;}),tw=sum(R,function(r){return r.kind==='earn'?r.amount:0;}),tp=sum(R,function(r){return r.kind==='paid'?r.amount:0;});
+  var showSite=sel===null&&L.length>1,all=!!S.dbAll[key],lim=all?dl.length:Math.min(dl.length,10);
+  var names={};rows.forEach(function(r){if(r.site&&!names[r.site_id])names[r.site_id]=r.site;});
+  var body=dl.slice(0,lim).map(function(d){
+    var sub=showSite&&d.sites.length?'<small>'+d.sites.map(function(k){return esc(dbSiteName(k,names[k]));}).join(', ')+'</small>':'';
+    var pc=d.pays.map(function(p){return o.owner?'<button type="button" class="pamt" data-dpay="'+esc(o.drv)+'|'+esc(p.id)+'">'+amt(p.amount)+'</button>':'<span>'+amt(p.amount)+'</span>';}).join('');
+    var add=o.owner?' class="click" data-dpadd="'+esc(o.drv)+'|'+esc(d.date)+'|'+esc(sel!==null?sel:(d.sites[0]||''))+'"':'';
+    return '<tr'+add+'><td class="sd">'+sdate(d.date)+sub+'</td><td class="n">'+(d.hours?q1(d.hours):'')+'</td><td class="n">'+(d.wage?amt(d.wage):'')+'</td><td class="n pc">'+pc+'</td></tr>';
+  }).join('');
+  var left=Math.round(tw-tp),you=o.you;
+  var lastL=left>0?(you?'বাকি পাবেন':'বাকি পাবে'):left<0?(you?'বেশি নিয়েছেন':'বেশি নিয়েছে'):'সব শোধ';
+  h+='<table class="daybook"><thead><tr><th>তারিখ</th><th class="n">ঘণ্টা</th><th class="n">মজুরি</th><th class="n">'+(o.owner?'দিলাম':'নিয়েছেন')+'</th></tr></thead><tbody>'+body+'</tbody>'+
+    '<tfoot><tr><td>মোট'+(sel!==null?'<small>'+esc(dbSiteName(sel,names[sel]))+'</small>':'')+'</td><td class="n">'+q1(th)+'</td><td class="n">'+amt(tw)+'</td><td class="n">'+amt(tp)+'</td></tr>'+
+    '<tr class="left"><td colspan="3">'+lastL+'</td><td class="n '+(left<0?'neg':left>0?'pos':'')+'">'+(left?tka(left):'')+'</td></tr></tfoot></table>';
+  if(dl.length>10)h+='<button type="button" class="linkbtn" data-dball="'+esc(key)+'">'+(all?'শুধু শেষ ১০ দিন দেখুন':'আগের সব দিন দেখুন ('+DIG(dl.length)+' দিন)')+'</button>';
+  if(o.owner)h+='<p class="hint">কোনো দিনের সারিতে চাপ দিলে সেই দিনে টাকা দেওয়া লেখা যাবে। দেওয়া টাকার অঙ্কে চাপ দিলে বদলানো বা মুছে ফেলা যাবে।</p>';
+  return '<div class="dbook">'+h+'</div>';
 }
 
 /* ----- owner: drivers ----- */
@@ -705,13 +733,12 @@ function driversHTML(){
     h+='<section class="empty">'+EXC+'<h2>এখনও কোনো ড্রাইভার যোগ করা হয়নি</h2><p>ড্রাইভারের নাম, মোবাইল আর মজুরির হার দিন। চাইলে তাকে লগইন দিন, তাহলে সে নিজের ফোন থেকে কাজের হিসাব পাঠাতে আর নিজের টাকার হিসাব দেখতে পারবে।</p><div class="actions"><button type="button" class="btn primary" data-act="add-driver">ড্রাইভার যোগ করুন</button></div></section>';
   }else{
     h+='<div class="plist">'+list.map(function(d){
-      var b=dBal(d.id),open=S.openDriver===d.id;
-      return '<article class="pcard'+(open?' wide':'')+'"><div class="phead"><b>'+esc(d.name)+'</b><span class="st '+(d.user_id?'on':'plain')+'">'+(d.user_id?'লগইন আছে':'লগইন নেই')+'</span>'+(d.phone?'<span class="muted">'+esc(bnPhone(d.phone))+'</span>':'')+'</div>'+
-        '<p class="hint">'+wageText(d)+'</p>'+
-        (function(){var g=S.dwork?(S.dwork[d.id]||[]):null;return payReceipt({hours:workHours(g,sum(S.entries.filter(function(e){return e.driver_id===d.id;}),function(e){return +e.hours||0;})),groups:g,d:d,earned:b.earned,paid:b.paid,sm:true,paidLines:paidByLines(S.brk&&S.brk.drvPaidBy[d.id],b.paid,'আপনি দিয়েছেন')});})()+
-        driverSitesHTML(d.id)+
-        '<div class="actions"><button type="button" class="btn primary small" data-dpaynew="'+esc(d.id)+'">টাকা দিলেন লিখুন</button><button type="button" class="btn small" data-dopen="'+esc(d.id)+'">'+(open?'হিসাব লুকান':'হিসাব দেখুন')+'</button><button type="button" class="btn ghost small" data-dedit="'+esc(d.id)+'">বদলান / লগইন</button></div>'+
-        (open?stmtTable(driverStmtRows(S.stmt[d.id]),['মজুরি (৳)','নিয়েছেন (৳)'],'data-dpay')+(S.stmt[d.id]&&S.stmt[d.id].length?'<p class="hint">"নিয়েছেন" সারিতে চাপ দিলে বদলানো বা মুছে ফেলা যাবে।</p>':''):'')+
+      var b=dBal(d.id);
+      var bl=Math.round(b.bal);
+      return '<article class="pcard wide"><div class="phead"><b>'+esc(d.name)+'</b><span class="st '+(d.user_id?'on':'plain')+'">'+(d.user_id?'লগইন আছে':'লগইন নেই')+'</span>'+(d.phone?'<span class="muted">'+esc(bnPhone(d.phone))+'</span>':'')+'</div>'+
+        '<div class="dhead"><span class="hint">'+wageText(d)+'</span><span class="dbal"><small>'+(bl>0?'বাকি পাবে':bl<0?'বেশি নিয়েছে':'সব শোধ')+'</small><b class="'+(bl>0?'pos':bl<0?'neg':'')+'">'+(bl?tka(bl):'')+'</b></span></div>'+
+        '<div class="actions"><button type="button" class="btn primary small" data-dpaynew="'+esc(d.id)+'">টাকা দিলাম</button><button type="button" class="btn ghost small" data-dedit="'+esc(d.id)+'">বদলান / লগইন</button></div>'+
+        dayBookHTML({rows:drvRowsOwner(d.id),key:d.id,owner:true,drv:d.id})+
       '</article>';
     }).join('')+'</div><div class="actions"><button type="button" class="btn" data-act="add-driver">+ ড্রাইভার যোগ করুন</button></div>';
   }
@@ -752,13 +779,13 @@ function shopSiteHTML(cur,shop){
 function dieselHTML(){
   var shops=shopNames().map(function(s){return {name:s,b:shopBal(s)};}).sort(function(a,b){return b.b.bal-a.b.bal;});
   var total=sum(shops,function(s){return s.b.bal>0?s.b.bal:0;});
-  var h='<section class="hero"><p class="eyebrow">ডিজেলের দোকান ও পাম্প · আজ পর্যন্ত</p><p class="big '+(total>0?'neg':'zero')+'">'+tk(total)+'</p><p class="hero-sub"><span>দোকানগুলোতে মোট বাকি। ড্রাইভারের ডিজেল কনফার্ম করলে দোকানের নামে এখানে যোগ হয়, টাকা দিলে কমে।</span></p></section>';
+  var h='<section class="hero"><p class="eyebrow">ডিজেলের দোকান ও পাম্প · আজ পর্যন্ত</p><p class="big '+(total>0?'neg':'zero')+'">'+tk(total)+'</p><p class="hero-sub"><span>দোকানগুলোতে মোট বাকি। ডিজেল "বাকি রাখলাম" দিলে এখানে যোগ হয়, টাকা দিলে কমে।</span></p></section>';
   if(!shops.length)return h+'<section class="empty">'+EXC+'<h2>এখনও কোনো দোকান বা পাম্প নেই</h2><p>যেসব দোকান বা পাম্প থেকে ডিজেল আনা হয়, সেগুলোর নাম যোগ করুন। ড্রাইভার আর আপনি হিসাব লেখার সময় তালিকা থেকে বাছতে পারবেন।</p><div class="actions"><button type="button" class="btn primary" data-act="add-shop">দোকান বা পাম্প যোগ করুন</button></div></section>';
   h+='<div class="plist">'+shops.map(function(s){
     var open=S.openShop===s.name,inList=S.settings.shops.indexOf(s.name)>=0;
     return '<article class="pcard'+(open?' wide':'')+'"><div class="phead"><b>'+esc(s.name)+'</b></div>'+
       '<div class="kv3"><div><span>বাকিতে নেওয়া</span><b>'+tk(s.b.due)+'</b></div><div><span>শোধ হয়েছে</span><b>'+tk(s.b.paid)+'</b></div><div><span>'+(s.b.bal<0?'বেশি দিয়েছেন':'বাকি আছে')+'</span><b class="'+(s.b.bal>0?'neg':'')+'">'+tka(s.b.bal)+'</b></div></div>'+
-      shopSitesHTML(s.name)+
+      (Math.abs(s.b.bal)>=1?shopSitesHTML(s.name):'')+
       '<div class="actions"><button type="button" class="btn primary small" data-spaynew="'+esc(s.name)+'">টাকা দিলাম লিখুন</button><button type="button" class="btn small" data-sopen="'+esc(s.name)+'">'+(open?'হিসাব লুকান':'হিসাব দেখুন')+'</button>'+
       (inList&&Math.abs(s.b.bal)<1&&!s.b.due&&!s.b.paid?'<button type="button" class="btn ghost small" data-sremove="'+esc(s.name)+'">তালিকা থেকে সরান</button>':'')+'</div>'+
       (open?stmtTable(shopStmtRows(S.shopStmt[s.name]),['ডিজেল নেওয়া (৳)','টাকা দিয়েছি (৳)'],'data-spay'):'')+'</article>';
@@ -789,13 +816,14 @@ function siteCardHTML(s,pm){
       (+s.discount>0?'<div><dt>ছাড় দিয়েছেন</dt><dd>'+tk(s.discount)+'</dd></div>':'')+
       (extra>0.5?'<div><dt>হাতে পেয়েছেন</dt><dd>'+tk(hand)+'</dd></div>'+
         '<div><dt>ভেকুর খরচ দিয়েছে'+(ex?'<span class="by">'+[ex.repair?'মেরামত ও অন্যান্য '+tk(ex.repair):'',ex.driver?'ড্রাইভার '+tk(ex.driver):'',ex.shop?'ডিজেলের দোকান '+tk(ex.shop):''].filter(Boolean).join(' · ')+'</span>':'')+'</dt><dd>'+tk(extra)+'</dd></div>':
-        '<div><dt>পেয়েছেন</dt><dd>'+tk(rec)+'</dd></div>')+
-      '<div><dt>'+(due<0?'বেশি পেয়েছেন':'বাকি')+'</dt><dd class="'+(due>0?'neg':'pos')+'">'+tka(due)+'</dd></div></dl>':
+        '<div><dt>পেয়েছেন</dt><dd>'+tk(rec)+'</dd></div>')+'</dl>':
     '<p class="note">ঘণ্টার রেট বা চুক্তির টাকা দেওয়া নেই, তাই বিল আর বাকি হিসাব হচ্ছে না। এ পর্যন্ত পেয়েছেন '+tk(rec)+'। "বদলান" চেপে রেট দিন।</p>';
+  var vh=[a.h1?esc(vName('v1'))+' '+q1(a.h1)+' ঘণ্টা':'',a.h2?esc(vName('v2'))+' '+q1(a.h2)+' ঘণ্টা':''].filter(Boolean).join(' · ');
+  var work=[a.days?DIG(a.days)+' দিন কাজ':'',vh,span].filter(Boolean).join(' · ');
+  var dr=Math.round(due);
   return '<article class="pcard'+(open?' wide':'')+'"><div class="phead"><b>'+esc(s.name)+'</b><span class="st '+(done?'plain':'on')+'">'+(done?'শেষ':'চলমান')+'</span></div>'+
-    '<p class="hint">'+info+'</p>'+
-    '<div class="kv3"><div><span>কাজের দিন</span><b>'+DIG(a.days)+' দিন</b></div><div><span>মোট ঘণ্টা</span><b>'+q1(a.hours)+'</b></div><div><span>'+(priced?(due<0?'বেশি পেয়েছেন':'বাকি'):'পেয়েছেন')+'</span><b class="'+(priced&&due>0?'neg':'')+'">'+(priced?tka(due):tk(rec))+'</b></div></div>'+
-    '<p class="hint">'+esc(vName('v1'))+': '+q1(a.h1)+' ঘণ্টা · '+esc(vName('v2'))+': '+q1(a.h2)+' ঘণ্টা · '+DIG(a.days)+' দিন কাজ'+(span?' · '+span:'')+'</p>'+
+    '<div class="dhead"><span class="hint">'+[info,work].filter(Boolean).join('<br>')+'</span>'+
+      (priced?'<span class="dbal"><small>'+(dr>0?'বাকি':dr<0?'বেশি পেয়েছেন':'সব পেয়েছেন')+'</small><b class="'+(dr>0?'neg':dr<0?'pos':'')+'">'+(dr?tka(dr):'')+'</b></span>':'')+'</div>'+
     money+siteDriversHTML(s.id)+
     '<div class="actions"><button type="button" class="btn primary small" data-sitepay="'+esc(s.id)+'">টাকা পেলাম</button>'+
       '<button type="button" class="btn small" data-siteopen="'+esc(s.id)+'">'+(open?'হিসাব লুকান':'সব হিসাব দেখুন')+'</button><button type="button" class="btn ghost small" data-siteedit="'+esc(s.id)+'">বদলান</button></div>'+
@@ -1021,46 +1049,14 @@ async function saveSettings(s){
 var STL={pending:'অপেক্ষায়',approved:'অনুমোদিত ✓',rejected:'নাকচ হয়েছে'};
 function driverTopHTML(){
   var a=S.acct;if(!a)return '';
-  var d=a.driver||{},earned=+a.earned||0,paid=+a.paid||0,bal=earned-paid,open=S.openMine;
+  var d=a.driver||{},earned=+a.earned||0,paid=+a.paid||0;
   var g=S.dwork?(S.dwork[d.id]||[]):null;
   return '<section class="panel"><div class="panel-head"><p class="dname">'+esc(d.name||'')+'</p><p class="eyebrow">আপনার টাকার হিসাব · আজ পর্যন্ত সব মিলিয়ে</p></div>'+
     payReceipt({hours:workHours(g,a.hours),groups:g,d:d,earned:earned,paid:paid,you:true})+
-    mySitesHTML(a)+
-    '<button type="button" class="linkbtn" data-act="my-stmt">'+(open?'লেনদেন লুকান':'সব লেনদেন দেখুন')+'</button>'+
-    (open?stmtTable(driverStmtRows(a.statement||[]),['মজুরি (৳)','নিয়েছেন (৳)'],null):'')+
+    dayBookHTML({rows:drvRowsStmt(a.statement),key:'me',you:true})+
     '<div class="field"><span>সংখ্যা কীভাবে দেখাবে</span>'+digitsHTML()+'</div>'+
     (d.active===false?'<p class="note">মালিক আপনাকে ড্রাইভারের তালিকা থেকে সরিয়েছেন, তাই নতুন হিসাব পাঠানো যাবে না।</p>':'')+
   '</section>';
-}
-/* the driver's own account, site by site: hours, wage, money taken, what is left */
-function mySites(a){
-  if(Array.isArray(a.by_site))return a.by_site.map(function(x){return {id:x.site_id||'',name:x.site||'',hours:+x.hours||0,earned:+x.earned||0,paid:+x.paid||0};});
-  var m={},o=[];
-  (a.statement||[]).forEach(function(r){var k=r.site_id||'';if(!m[k]){m[k]={id:k,name:'',hours:0,earned:0,paid:0};o.push(k);}var x=m[k];if(!x.name&&r.site)x.name=r.site;
-    if(r.kind==='earn'){x.hours+=+r.hours||0;x.earned+=+r.amount||0;}else x.paid+=+r.amount||0;});
-  return o.map(function(k){return m[k];});
-}
-function mySitesHTML(a){
-  var L=mySites(a).filter(function(x){return x.hours||x.earned||x.paid;});if(!L.length)return '';
-  var sel=S.mySite,cur=null;
-  var rows=L.map(function(x){
-    var on=sel!==null&&x.id===sel;if(on)cur=x;
-    return '<tr class="click" tabindex="0" data-mysite="'+esc(x.id)+'" aria-selected="'+on+'"><td><span class="nm">'+esc(x.id?(x.name||'সাইট'):'সাইট বাছা নেই')+'</span><small class="wsub">'+q1(x.hours)+' ঘণ্টা</small></td>'+
-      '<td class="n">'+(x.earned?tk(x.earned):'—')+'</td><td class="n">'+(x.paid?tk(x.paid):'—')+'</td><td class="n">'+leftCell(x.earned-x.paid)+'</td></tr>';
-  }).join('');
-  var te=sum(L,function(x){return x.earned;}),tp=sum(L,function(x){return x.paid;}),th=sum(L,function(x){return x.hours;});
-  var h='<div class="wbox"><h4>কোন সাইটে কত</h4><p class="hint">সাইটের নামে চাপ দিলে সেই সাইটের সব দিন আর টাকা নেওয়া দেখাবে।</p>'+
-    '<table class="wtable mysites"><thead><tr><th>সাইট</th><th class="n">মজুরি</th><th class="n">নিয়েছেন</th><th class="n">বাকি</th></tr></thead><tbody>'+rows+'</tbody>'+
-    (L.length>1?'<tfoot><tr><td>মোট<small class="wsub">'+q1(th)+' ঘণ্টা</small></td><td class="n">'+tk(te)+'</td><td class="n">'+tk(tp)+'</td><td class="n">'+leftCell(te-tp)+'</td></tr></tfoot>':'')+'</table></div>';
-  if(cur){
-    var st=(a.statement||[]).filter(function(r){return (r.site_id||'')===cur.id;});
-    var bal=cur.earned-cur.paid;
-    h+='<div class="mysite-box"><h4>'+esc(cur.id?(cur.name||'সাইট'):'সাইট বাছা নেই')+'</h4>'+
-      payReceipt({hours:cur.hours,groups:null,d:null,earned:cur.earned,paid:cur.paid,you:true,sm:true})+
-      stmtTable(driverStmtRows(st),['মজুরি (৳)','নিয়েছেন (৳)'],null)+
-      '<button type="button" class="linkbtn" data-mysite="'+esc(cur.id)+'">বন্ধ করুন</button></div>';
-  }
-  return h;
 }
 function driverListHTML(){
   var a=S.acct;if(!a)return '';
@@ -1197,6 +1193,14 @@ function fillSiteSel(sel,newName){
   el.value=newName?'__new':(cur?cur.id:'');
   $('#fSiteNew').value=newName||'';$('#fSiteNewWrap').hidden=el.value!=='__new';
 }
+/* guess the kind of an excavator cost from what was written */
+function guessKind(t){
+  t=String(t||'');if(!t.trim())return '';
+  if(/মবিল|মোবিল|ফিল্টার|গিরিজ|গ্রিজ|গ্রীজ|হাইড্র|তেল|পার্টস|বেয়ারিং|বিয়ারিং|ব্যাটারি|টার্মিনাল|বোল্ট|পাইপ|হোস|বেল্ট|জুট|কালা|দাঁত|যন্ত্রাংশ/.test(t))return 'যন্ত্রাংশ';
+  if(/মেরামত|মিস্ত্রি|মিস্ত্রী|হেলপার|ওয়েল্ডিং|ঝালাই|সার্ভিস|সেলফ|পাম্প/.test(t))return 'মেরামত';
+  if(/ভাড়া|অটো|ডকেট|খাবার|নাস্তা|ব্রাশ|ফাউন্ডার/.test(t))return 'অন্যান্য';
+  return '';
+}
 function setKind(k){F.kind=k;document.querySelectorAll('#kindSeg button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.kind===k));});}
 function setFPay(p){F.pay=p;document.querySelectorAll('#fPaySeg button').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.pay===p));});}
 function autoFuel(){var r=S.settings.diesel_rate;if(r&&!F.fuelTouched){var l=num($('#fLitres').value);$('#fFuel').value=l?shown(Math.round(l*r)):'';}}
@@ -1224,7 +1228,7 @@ function openSheet(type,rec,ap,opts){
   F.id=rec?rec.id:null;F.delArmed=false;
   setType(type);
   $('#typeSeg').hidden=!!(rec||ap||opts.lockType);
-  $('#sheetTitle').textContent=ap?'জমা লিখে অনুমোদন করুন':rec?(type==='entry'?'দৈনিক হিসাব বদলান':'খরচ বদলান'):(opts.lockType||S.tab==='repair'?(type==='repair'?'ভেকুর খরচ লিখুন':'দৈনিক কাজ লিখুন'):'নতুন হিসাব লিখুন');
+  $('#sheetTitle').textContent=ap?'দেখে কনফার্ম করুন':rec?(type==='entry'?'দৈনিক হিসাব বদলান':'খরচ বদলান'):(opts.lockType||S.tab==='repair'?(type==='repair'?'ভেকুর খরচ লিখুন':'দৈনিক কাজ লিখুন'):'নতুন হিসাব লিখুন');
   var fl=$('#fromLine');fl.hidden=!ap;fl.textContent=ap?('পাঠিয়েছেন: '+driverName(ap.driver_id)+(ap.remarks?' · "'+ap.remarks+'"':'')):'';
   var src=ap||rec;
   F.siteLock=!!(rec||ap||opts.siteId);F.siteTouched=false;
@@ -1239,7 +1243,8 @@ function openSheet(type,rec,ap,opts){
   $('#fLitres').value=src&&isE?shown(src.litres):'';
   $('#fFuel').value=src&&isE?shown(src.fuel_cost):'';
   $('#fSrc').value=src&&isE?(src.fuel_src||''):'';
-  setFPay(ap?(+ap.fuel_cost>0?(ap.fuel_src?'due':'cash'):''):(src&&isE?(src.fuel_pay||''):''));
+  setFPay(rec&&isE&&rec.fuel_pay?rec.fuel_pay:'cash');
+  $('#fDrvPaid').value='';$('#fDrvPaidWrap').hidden=!!rec;
   $('#fDeposit').value=rec&&isE?shown(rec.deposit):'';
   $('#fDeposit').classList.toggle('key',!!ap);
   fillDrvSel(ap?ap.driver_id:rec?(rec.driver_id||''):lastDriverFor(F.veku));
@@ -1250,14 +1255,14 @@ function openSheet(type,rec,ap,opts){
   F.wageTouched=!!rec&&F.wagePH==null;
   $('#fDesc').value=rec&&!isE?(rec.description||''):'';
   $('#fAmount').value=rec&&!isE?shown(rec.amount):'';
-  setKind(rec&&!isE?(rec.kind||'অন্যান্য'):'মেরামত');
+  setKind(rec&&!isE?(rec.kind||'অন্যান্য'):'মেরামত');F.kindTouched=!!rec;
   F.payer=rec&&!isE?(rec.paid_site_id||''):(payerDefault('repair')||repairSiteDefault());
   $('#fPayerWrap').innerHTML=payerHTML(F.payer,'data-fpayer');
   $('#fRemarks').value=src?(src.remarks||''):'';
   fuelHint();autoFuel();autoWage();
   var del=$('#delBtn');del.hidden=!(rec||ap);del.textContent=ap?'নাকচ করুন':'মুছে ফেলুন';del.classList.remove('armed');
   $('#formErr').hidden=true;
-  var sb_=$('#saveBtn');sb_.disabled=false;sb_.textContent=ap?'অনুমোদন করুন':'সংরক্ষণ করুন';
+  var sb_=$('#saveBtn');sb_.disabled=false;sb_.textContent=ap?'কনফার্ম':'সংরক্ষণ করুন';
   try{sheet.showModal();}catch(e){sheet.setAttribute('open','');}
   if(ap)setTimeout(function(){try{$('#fDeposit').focus();}catch(e){}},60);
 }
@@ -1271,13 +1276,15 @@ async function submitSheet(ev){
   ev.preventDefault();
   var date=$('#fDate').value;
   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return showErr('তারিখ দিন।');
-  var data,col,ap=F.approve;
+  var data,col,ap=F.approve,drvPaid=0,onlyPay=false;
   if(F.type==='entry'){
     data={veku:F.veku,date:date,site:'',site_id:null,hours:num($('#fHours').value),litres:num($('#fLitres').value),fuel_cost:num($('#fFuel').value),fuel_src:$('#fSrc').value.trim(),fuel_pay:F.pay,
       deposit:num($('#fDeposit').value),driver_wage:num($('#fDriver').value),driver_id:$('#fDrvSel').value||null,remarks:$('#fRemarks').value.trim()};
-    if(ap&&$('#fDeposit').value.trim()==='')return showErr('সাইট থেকে কত টাকা জমা হয়েছে লিখুন। কিছু না পেলে ০ লিখুন।');
-    if(!(data.hours||data.litres||data.fuel_cost||data.deposit||data.driver_wage))return showErr('অন্তত একটি ঘর পূরণ করুন: ঘণ্টা, ডিজেল, জমা বা ড্রাইভারের মজুরি।');
-    if(data.fuel_cost>0&&!data.fuel_pay)data.fuel_pay=data.fuel_src?'due':'cash';
+    drvPaid=F.id?0:num($('#fDrvPaid').value);
+    if(drvPaid>0&&!data.driver_id)return showErr('কোন ড্রাইভারকে টাকা দিলেন, বেছে নিন।');
+    onlyPay=!ap&&drvPaid>0&&!(data.hours||data.litres||data.fuel_cost||data.deposit||data.driver_wage);
+    if(!onlyPay&&!(data.hours||data.litres||data.fuel_cost||data.deposit||data.driver_wage))return showErr('অন্তত একটি ঘর পূরণ করুন: ঘণ্টা, ডিজেল, সাইট থেকে পাওয়া টাকা বা ড্রাইভারকে দেওয়া টাকা।');
+    if(!(data.fuel_cost>0)&&!(data.litres>0))data.fuel_pay='';else if(!data.fuel_pay)data.fuel_pay='cash';
     if(data.fuel_pay==='due'&&!data.fuel_src)return showErr('কোন দোকান থেকে বাকিতে ডিজেল নেওয়া হয়েছে লিখুন।');
     if(data.fuel_pay==='due'&&!(data.fuel_cost>0))return showErr('বাকিতে নেওয়া ডিজেলের টাকা লিখুন, তা না হলে দোকানের বাকি হিসাব হবে না।');
     if(data.driver_wage>0&&!data.driver_id)return showErr('মজুরি কোন ড্রাইভারের, বেছে নিন। তালিকায় না থাকলে "ড্রাইভার" পাতায় আগে যোগ করুন।');
@@ -1297,15 +1304,17 @@ async function submitSheet(ev){
     if(col==='entries'&&newSite){var ns=await q(sb.from('sites').insert({name:newSite}).select('id').single());data.site_id=ns.id;created=true;}
     if(col==='entries'){var rs=data.site_id?siteBy(data.site_id):null,orec=F.rec;data.rate=(orec&&orec.site_id===data.site_id&&+orec.rate>0)?+orec.rate:(rs&&rs.bill_type!=='contract'?(+rs.rate||0):0);}
     if(ap)await q(sb.rpc('approve_submission',{p_id:ap.id,p_entry:data}));
+    else if(onlyPay){}
     else if(F.id)await q(sb.from(col).update(data).eq('id',F.id));
     else await q(sb.from(col).insert(data));
+    if(drvPaid>0)await q(sb.from('driver_payments').insert({driver_id:data.driver_id,date:date,amount:drvPaid,note:'',paid_site_id:null,site_id:data.site_id||null}));
     closeSheet();
     var y=+date.slice(0,4),m=+date.slice(5,7);
     S.veku=F.veku;
     if(col==='entries')S.bookSite[F.veku]=data.site_id||'';
     if(S.tab==='daily'&&col==='repairs')goTab('repair');
     if(S.tab==='repair'&&col==='entries')goTab('daily');
-    toast(ap?'অনুমোদন হয়েছে, খাতায় উঠেছে':F.id?'হিসাব বদলানো হয়েছে':'হিসাব সংরক্ষিত হয়েছে');
+    toast(onlyPay?'ড্রাইভারকে '+tk(drvPaid)+' দেওয়া লেখা হয়েছে':(ap?'কনফার্ম হয়েছে, খাতায় উঠেছে':F.id?'হিসাব বদলানো হয়েছে':'হিসাব সংরক্ষিত হয়েছে')+(drvPaid>0&&!onlyPay?' · ড্রাইভারকে '+tk(drvPaid)+' দেওয়া লেখা হয়েছে':''));
     if(col==='entries')await addShopIfNew(data.fuel_src);
     if(col==='repairs'&&!F.id)payerRemember('repair',F.payer);
     var jobs=[reloadYear(),reloadBal()];if(created)jobs.push(reloadSites());if(ap)jobs.push(qPending().then(function(r){S.pending=r||[];}));
@@ -1325,8 +1334,8 @@ function wageSeg(w){
 }
 function pwField(id,label){return '<label class="field"><span>'+label+' <em>কমপক্ষে ৬ অক্ষর</em></span><span class="pw"><input type="text" id="'+id+'" autocomplete="off" autocapitalize="off" spellcheck="false"><button type="button" data-genpw="'+id+'">বানিয়ে দিন</button></span></label>';}
 function genPw(){var c='abcdefghjkmnpqrstuvwxyz23456789',s='';var a=new Uint32Array(8);try{crypto.getRandomValues(a);}catch(e){for(var i=0;i<8;i++)a[i]=Math.floor(Math.random()*1e9);}for(var j=0;j<8;j++)s+=c.charAt(a[j]%c.length);return s;}
-function payFields(rec){
-  return '<div class="grid2"><label class="field"><span>তারিখ</span><input type="date" id="mDate" value="'+esc(rec?rec.date:todayISO())+'"></label><label class="field"><span>কত টাকা</span><input type="text" class="num" id="mAmount" inputmode="decimal" autocomplete="off" placeholder="৳" value="'+esc(rec?shown(rec.amount):'')+'"></label></div>'+
+function payFields(rec,date){
+  return '<div class="grid2"><label class="field"><span>তারিখ</span><input type="date" id="mDate" value="'+esc(rec?rec.date:(date||todayISO()))+'"></label><label class="field"><span>কত টাকা</span><input type="text" class="num" id="mAmount" inputmode="decimal" autocomplete="off" placeholder="৳" value="'+esc(rec?shown(rec.amount):'')+'"></label></div>'+
     '<label class="field"><span>নোট <em>ইচ্ছা হলে</em></span><input type="text" id="mNote" autocomplete="off" value="'+esc(rec?rec.note||'':'')+'"></label>';
 }
 function openMini(mode,o){
@@ -1367,8 +1376,8 @@ function openMini(mode,o){
     M.rec=o.rec||null;M.pick=!M.id;M.payer='';
     title=M.pick?'ড্রাইভারকে টাকা দিলাম':driverName(M.id)+'-কে টাকা দিলেন';
     body=(M.pick?pickHTML('কোন ড্রাইভারকে',activeDrivers().map(function(x){var b=dBal(x.id).bal;return [x.id,x.name+(b>0?' · পাবে '+tk(b):b<0?' · বেশি নিয়েছে '+tka(b):'')];})):
-      '<p class="from">'+(dBal(M.id).bal<0?'এখন বেশি নিয়েছে: ':'এখন বাকি পাবে: ')+tka(dBal(M.id).bal)+'</p>')+payFields(o.rec)+
-      acctSiteHTML(o.rec?(o.rec.site_id||''):(M.pick?'':drvLastSite(M.id)),M.id)+'<p class="hint">সাইটের জমা টাকা থেকে দেওয়া। সাইটের পাওনায় কোনো যোগ-বিয়োগ হবে না।</p>';
+      '<p class="from">'+(dBal(M.id).bal<0?'এখন বেশি নিয়েছে: ':'এখন বাকি পাবে: ')+tka(dBal(M.id).bal)+'</p>')+payFields(o.rec,o.date)+
+      acctSiteHTML(o.rec?(o.rec.site_id||''):(o.siteId||(M.pick?'':drvLastSite(M.id))),M.id)+'<p class="hint">সাইটের জমা টাকা থেকে দেওয়া। সাইটের পাওনায় কোনো যোগ-বিয়োগ হবে না।</p>';
     if(o.rec)del='মুছে ফেলুন';
   }else if(mode==='pay-shop'){
     M.rec=o.rec||null;M.pick=!M.shop;M.payer='';
@@ -1655,7 +1664,6 @@ function sxOpen(tr){
 }
 function sentryOpen(tr){var rec=(S.siteStmt[S.openSite]||[]).filter(function(r){return r.id===tr.dataset.sentry;})[0];if(rec)openSheet('entry',rec);}
 function mineOpen(li){var rec=S.mine.filter(function(x){return x.id===li.dataset.mine;})[0];if(rec&&(rec.status||'pending')==='pending'){resetDrv(rec);window.scrollTo(0,0);$('#dHr').focus();}}
-function dpayOpen(el){var id=S.openDriver,rec=(S.stmt[id]||[]).filter(function(x){return x.id===el.dataset.dpay&&x.kind==='paid';})[0];if(rec)openMini('pay-driver',{id:id,rec:rec});}
 function spayOpen(el){var nm=S.openShop,rec=(S.shopStmt[nm]||[]).filter(function(x){return x.id===el.dataset.spay&&x.kind==='paid';})[0];if(rec)openMini('pay-shop',{shop:nm,rec:rec});}
 document.addEventListener('click',function(e){
   var t=e.target,x;
@@ -1684,10 +1692,13 @@ document.addEventListener('click',function(e){
     else if(act==='season-calc')calcSeason();
     else if(act==='season-close')closeSeason(a);
     else if(act==='my-password')openMini('my-password',{});
-    else if(act==='my-stmt'){S.openMine=!S.openMine;render();}
     return;
   }
-  if((x=t.closest('[data-mysite]'))){var ms=x.dataset.mysite;S.mySite=S.mySite===ms?null:ms;render();return;}
+  if((x=t.closest('[data-apfuel]'))){var fz=x.dataset.apfuel.split('|');if(fz[1]==='due')S.apFuel[fz[0]]='due';else delete S.apFuel[fz[0]];render();return;}
+  if((x=t.closest('[data-dbsite]'))){var pz=x.dataset.dbsite.split('|');S.dbSite[pz[0]]=pz[1]==='*'?null:pz[1];render();return;}
+  if((x=t.closest('[data-dball]'))){var kz=x.dataset.dball;S.dbAll[kz]=!S.dbAll[kz];render();return;}
+  if((x=t.closest('[data-dpay]'))){var pq=x.dataset.dpay.split('|'),pr=(S.dpays||[]).filter(function(y){return y.id===pq[1];})[0];if(pr)openMini('pay-driver',{id:pq[0],rec:pr});return;}
+  if((x=t.closest('[data-dpadd]'))){var pa=x.dataset.dpadd.split('|');openMini('pay-driver',{id:pa[0],date:pa[1],siteId:pa[2]||''});return;}
   if((x=t.closest('[data-sitepay]'))){openMini('site-pay',{site:siteBy(x.dataset.sitepay)});return;}
   if((x=t.closest('[data-sitesettle]'))){openMini('site-settle',{site:siteBy(x.dataset.sitesettle)});return;}
   if((x=t.closest('tr[data-spx]'))){var spr=S.sitePays.filter(function(y){return y.id===x.dataset.spx;})[0];if(spr)openMini('site-pay',{site:siteBy(spr.site_id),rec:spr});return;}
@@ -1723,24 +1734,23 @@ document.addEventListener('click',function(e){
   if((x=t.closest('[data-sopen]'))){var sn=x.dataset.sopen;S.openShop=S.openShop===sn?null:sn;render();return;}
   if((x=t.closest('[data-sremove]'))){var s=clone(S.settings),nm=x.dataset.sremove;s.shops=s.shops.filter(function(z){return z!==nm;});saveSettings(s).then(function(){toast('তালিকা থেকে সরানো হয়েছে');render();},function(err){toast(errText(err));});return;}
   if((x=t.closest('tr[data-id]'))){rowOpen(x);return;}
-  if((x=t.closest('tr[data-dpay]'))){dpayOpen(x);return;}
   if((x=t.closest('tr[data-spay]'))){spayOpen(x);return;}
   if((x=t.closest('[data-mine]'))){mineOpen(x);return;}
 });
 document.addEventListener('change',function(e){if(e.target&&e.target.id==='mPick'&&M&&M.mode==='pay-shop'){var w=$('#mShopSiteWrap');if(w)w.innerHTML=e.target.value?shopSiteHTML(shopTopSite(e.target.value),e.target.value):'';return;}if(e.target&&e.target.id==='mPick'&&M&&M.mode==='pay-driver'){var ms=$('#mSite');if(ms&&!ms.value){var ls=drvLastSite(e.target.value);if(ls)ms.value=ls;}return;}if(e.target&&e.target.id==='mLogin'){$('#mPwWrap').hidden=!e.target.checked;if(e.target.checked&&!$('#mPass').value)$('#mPass').value=genPw();}});
 document.addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.apdrv){e.preventDefault();var bq=document.querySelector('[data-apgo="'+e.target.dataset.apdrv+'"]');if(bq)quickApprove(e.target.dataset.apdrv,bq);return;}
   if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.apdep){e.preventDefault();var bt=document.querySelector('[data-apgo="'+e.target.dataset.apdep+'"]');if(bt)quickApprove(e.target.dataset.apdep,bt);return;}
   if(!(e.key==='Enter'||e.key===' ')||!e.target.matches)return;
   var t=e.target;
   if(t.matches('tr[data-id]')){e.preventDefault();rowOpen(t);}
   else if(t.matches('[data-mine]')){e.preventDefault();mineOpen(t);}
-  else if(t.matches('tr[data-dpay]')){e.preventDefault();dpayOpen(t);}
   else if(t.matches('tr[data-spay]')){e.preventDefault();spayOpen(t);}
   else if(t.matches('tr[data-sitego]')){e.preventDefault();siteGo(t.dataset.sitego);}
   else if(t.matches('tr[data-sentry]')){e.preventDefault();sentryOpen(t);}
-  else if(t.matches('tr[data-spx],tr[data-otxe],tr[data-sx],tr[data-mysite]')){e.preventDefault();t.click();}
+  else if(t.matches('tr[data-spx],tr[data-otxe],tr[data-sx]')){e.preventDefault();t.click();}
 });
-$('#main').addEventListener('input',function(e){if(e.target&&e.target.dataset&&e.target.dataset.apdep)S.apDep[e.target.dataset.apdep]=e.target.value;});
+$('#main').addEventListener('input',function(e){var ds=e.target&&e.target.dataset;if(!ds)return;if(ds.apdep)S.apDep[ds.apdep]=e.target.value;if(ds.apdrv)S.apDrv[ds.apdrv]=e.target.value;});
 $('#main').addEventListener('change',function(e){var d=e.target&&e.target.dataset&&e.target.dataset.sea;if(d==='from')S.seasonFrom=e.target.value;else if(d==='to')S.seasonTo=e.target.value;});
 $('#main').addEventListener('input',function(e){
   var el=e.target,d=S.ownersDraft;if(!d||S.tab!=='owners')return;
@@ -1768,7 +1778,8 @@ async function saveOwners(btn){
 /* sheet events */
 $('#typeSeg').addEventListener('click',function(e){var b=e.target.closest('[data-type]');if(b)setType(b.dataset.type);});
 $('#vekuSeg').addEventListener('click',function(e){var b=e.target.closest('[data-sv]');if(b)setVeku(b.dataset.sv);});
-$('#kindSeg').addEventListener('click',function(e){var b=e.target.closest('[data-kind]');if(b)setKind(b.dataset.kind);});
+$('#kindSeg').addEventListener('click',function(e){var b=e.target.closest('[data-kind]');if(b){setKind(b.dataset.kind);F.kindTouched=true;}});
+$('#fDesc').addEventListener('input',function(){if(F.kindTouched)return;var k=guessKind($('#fDesc').value);if(k)setKind(k);});
 $('#fPaySeg').addEventListener('click',function(e){var b=e.target.closest('[data-pay]');if(b)setFPay(F.pay===b.dataset.pay?'':b.dataset.pay);});
 $('#fSiteSel').addEventListener('change',function(){F.siteTouched=true;var isNew=this.value==='__new';$('#fSiteNewWrap').hidden=!isNew;if(isNew)setTimeout(function(){$('#fSiteNew').focus();},30);});
 $('#fPayerWrap').addEventListener('change',function(e){var b=e.target.closest('[data-fpayer]');if(!b)return;F.payer=b.value;payerPick($('#fPayerWrap'),'data-fpayer',F.payer);});
